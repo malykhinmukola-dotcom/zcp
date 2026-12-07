@@ -1,0 +1,3557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>RailSurf 3D — Urban & Railway Parkour Sandbox</title>
+<style>
+  :root {
+    --safe-top: 12px;
+    --safe-right: 12px;
+    --safe-bottom: 12px;
+    --safe-left: 12px;
+    --accent: #e63946;
+    --cyan: #38bdf8;
+    --bg-glass: rgba(12, 17, 24, 0.78);
+    --border-glass: rgba(255, 255, 255, 0.14);
+  }
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #0b1016;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: #f1f5f9;
+    touch-action: none;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Start Screen & Safety Disclaimer */
+  #startOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: radial-gradient(circle at 50% 25%, rgba(28, 38, 52, 0.92), rgba(9, 13, 20, 0.97));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--safe-top) + 16px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 16px) calc(var(--safe-left) + 16px);
+  }
+  #startOverlay.hidden { display: none; }
+  .start-card {
+    max-width: 520px;
+    width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: rgba(16, 22, 30, 0.92);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 18px;
+    padding: 24px 22px;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+  }
+  .badge-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.16);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+  }
+  .pill.red {
+    background: rgba(230, 57, 70, 0.18);
+    color: #ff6b78;
+    border-color: rgba(230, 57, 70, 0.45);
+  }
+  h1 {
+    margin: 4px 0 8px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .subtitle {
+    margin: 0 0 16px;
+    font-size: 14px;
+    color: #94a3b8;
+    line-height: 1.45;
+  }
+  .disclaimer-box {
+    background: rgba(220, 38, 38, 0.14);
+    border: 1px solid rgba(239, 68, 68, 0.55);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+  }
+  .disclaimer-title {
+    font-size: 12px;
+    font-weight: 800;
+    color: #fca5a5;
+    letter-spacing: 0.06em;
+    margin-bottom: 4px;
+  }
+  .disclaimer-text {
+    font-size: 12.5px;
+    color: #fecaca;
+    line-height: 1.45;
+    margin: 0;
+  }
+  .primary-btn {
+    width: 100%;
+    min-height: 52px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #e63946, #b91c1c);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(230, 57, 70, 0.35);
+  }
+
+  /* Tactical HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: none;
+    z-index: 10;
+  }
+  #hud.visible { display: block; }
+
+  #lookZone {
+    position: absolute;
+    inset: 0;
+    pointer-events: auto;
+  }
+
+  .top-bar {
+    position: absolute;
+    top: calc(var(--safe-top) + 10px);
+    left: calc(var(--safe-left) + 12px);
+    right: calc(var(--safe-right) + 12px);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    pointer-events: none;
+  }
+  .telemetry-card {
+    background: var(--bg-glass);
+    border: 1px solid var(--border-glass);
+    backdrop-filter: blur(8px);
+    border-radius: 12px;
+    padding: 8px 12px;
+    min-width: 145px;
+  }
+  #telemetrySpeed {
+    font-size: 18px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  #telemetryVehicle {
+    font-size: 11px;
+    color: var(--cyan);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-top: 2px;
+  }
+  .stamina-track {
+    margin-top: 6px;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255,255,255,0.14);
+    overflow: hidden;
+  }
+  #staminaFill {
+    height: 100%;
+    width: 100%;
+    background: var(--cyan);
+    transition: width 0.1s linear;
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 8px;
+    pointer-events: auto;
+  }
+  .hud-pill-btn {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 0 13px;
+    border-radius: 12px;
+    border: 1px solid var(--border-glass);
+    background: var(--bg-glass);
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hud-pill-btn.active {
+    background: rgba(230, 57, 70, 0.88);
+    border-color: #ff858f;
+  }
+
+  .crosshair {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.75);
+    box-shadow: 0 0 4px rgba(0,0,0,0.9);
+  }
+  #grabHint {
+    position: absolute;
+    left: 50%;
+    top: 56%;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    transition: opacity 0.15s;
+    white-space: nowrap;
+  }
+  #grabHint.visible { opacity: 1; }
+
+  /* Touch Thumbstick */
+  #stickZone {
+    position: absolute;
+    left: calc(var(--safe-left) + 14px);
+    bottom: calc(var(--safe-bottom) + 18px);
+    width: 146px;
+    height: 146px;
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stickBase {
+    width: 118px;
+    height: 118px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.45);
+    border: 2px solid rgba(255, 255, 255, 0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #stickKnob {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: rgba(248, 250, 252, 0.82);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+  }
+
+  /* Touch Action Buttons */
+  .action-pad {
+    position: absolute;
+    right: calc(var(--safe-right) + 16px);
+    bottom: calc(var(--safe-bottom) + 18px);
+    display: grid;
+    grid-template-columns: repeat(2, 68px);
+    gap: 12px;
+    pointer-events: auto;
+  }
+  .act-btn {
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255, 255, 255, 0.25);
+    background: rgba(15, 23, 42, 0.68);
+    color: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+  }
+  .act-btn .btn-icon { font-size: 18px; line-height: 1; }
+  .act-btn .btn-label { font-size: 9.5px; margin-top: 3px; letter-spacing: 0.04em; }
+  .act-btn.ready {
+    border-color: var(--cyan);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.55);
+  }
+  .act-btn.active {
+    background: rgba(230, 57, 70, 0.85);
+    border-color: #fecaca;
+  }
+  #btnJump {
+    grid-column: 2;
+    background: rgba(30, 58, 138, 0.72);
+    border-color: rgba(147, 197, 253, 0.55);
+  }
+
+  /* GoPro Action-Cam Overlay */
+  #goproOverlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    display: none;
+    z-index: 8;
+    box-shadow: inset 0 0 110px 28px rgba(0, 0, 0, 0.72);
+    border-radius: 18px;
+  }
+  #goproOverlay.visible { display: block; }
+  .gp-corner {
+    position: absolute;
+    font-family: monospace;
+    font-weight: 700;
+    font-size: 12px;
+    color: rgba(255,255,255,0.92);
+    text-shadow: 0 1px 4px rgba(0,0,0,0.95);
+  }
+  .gp-tl {
+    top: calc(var(--safe-top) + 74px);
+    left: calc(var(--safe-left) + 18px);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .rec-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ef4444;
+    animation: blinkRec 1s infinite;
+  }
+  @keyframes blinkRec {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0.15; }
+  }
+  .gp-tr {
+    top: calc(var(--safe-top) + 74px);
+    right: calc(var(--safe-right) + 18px);
+    display: flex;
+    gap: 10px;
+  }
+  .gp-badge {
+    padding: 2px 6px;
+    border: 1px solid rgba(255,255,255,0.65);
+    border-radius: 4px;
+    font-size: 10px;
+  }
+
+  /* Sandbox Control Panel (Pause Menu) */
+  #pauseMenu {
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    background: rgba(7, 10, 15, 0.85);
+    backdrop-filter: blur(10px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--safe-top) + 14px) calc(var(--safe-right) + 14px) calc(var(--safe-bottom) + 14px) calc(var(--safe-left) + 14px);
+  }
+  #pauseMenu.visible { display: flex; }
+  .menu-panel {
+    max-width: 540px;
+    width: 100%;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: #111822;
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 16px;
+    padding: 18px;
+  }
+  .menu-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .menu-header h2 { margin: 0; font-size: 19px; }
+  .section-lbl {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    margin: 14px 0 8px;
+    text-transform: uppercase;
+  }
+  .chip-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: #1a2330;
+    color: #e2e8f0;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .chip-btn.active {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+  }
+  .row-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--cyan);
+  }
+  .export-btn {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 12px;
+    border-radius: 11px;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    background: rgba(14, 116, 144, 0.35);
+    color: #bae6fd;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  #exportStatus {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #94a3b8;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<!-- GoPro Action-Cam Viewfinder Overlay -->
+<div id="goproOverlay">
+  <div class="gp-corner gp-tl">
+    <span class="rec-dot"></span>
+    <span>REC • 4K 60FPS</span>
+  </div>
+  <div class="gp-corner gp-tr">
+    <span class="gp-badge">EIS ON</span>
+    <span class="gp-badge">SUPERVIEW</span>
+    <span>🔋 94%</span>
+  </div>
+</div>
+
+<!-- Start Screen with Required Safety Disclaimer -->
+<div id="startOverlay">
+  <div class="start-card">
+    <div class="badge-row">
+      <span class="pill">3D OPEN-WORLD SANDBOX</span>
+      <span class="pill red">GOPRO ACTION-CAM</span>
+    </div>
+    <h1>RailSurf 3D</h1>
+    <p class="subtitle">Explore a procedural Russian suburban railway station, metro underground, panel microdistrict, and high-speed rail corridor in First-Person.</p>
+
+    <div class="disclaimer-box">
+      <div class="disclaimer-title">SAFETY &amp; LEGAL DISCLAIMER</div>
+      <p class="disclaimer-text">
+        This is a purely fictional, stylized sandbox arcade game created strictly for entertainment and digital exploration.
+        <strong>Transport surfing and rooftop parkour are extremely dangerous and illegal in real life and should never be attempted.</strong>
+      </p>
+    </div>
+
+    <button id="btnEnterSandbox" class="primary-btn">ENTER SANDBOX</button>
+  </div>
+</div>
+
+<!-- Mobile-First Tactical HUD -->
+<div id="hud">
+  <div id="lookZone"></div>
+
+  <div class="top-bar">
+    <div class="telemetry-card">
+      <div id="telemetrySpeed">0 KM/H</div>
+      <div id="telemetryVehicle">ON FOOT</div>
+      <div class="stamina-track"><div id="staminaFill"></div></div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnGopro" class="hud-pill-btn">GOPRO</button>
+      <button id="btnSound" class="hud-pill-btn" aria-label="Toggle Sound">🔊</button>
+      <button id="btnMenu" class="hud-pill-btn">MENU</button>
+    </div>
+  </div>
+
+  <div class="crosshair"></div>
+  <div id="grabHint"></div>
+
+  <div id="stickZone">
+    <div id="stickBase">
+      <div id="stickKnob"></div>
+    </div>
+  </div>
+
+  <div class="action-pad">
+    <button id="btnGrab" class="act-btn">
+      <span class="btn-icon">✊</span>
+      <span class="btn-label">GRAB</span>
+    </button>
+    <button id="btnJump" class="act-btn">
+      <span class="btn-icon">⬆</span>
+      <span class="btn-label">JUMP</span>
+    </button>
+    <button id="btnCrouch" class="act-btn" style="grid-column: 1;">
+      <span class="btn-icon">⬇</span>
+      <span class="btn-label">CROUCH</span>
+    </button>
+  </div>
+</div>
+
+<!-- Sandbox Control Panel -->
+<div id="pauseMenu">
+  <div class="menu-panel">
+    <div class="menu-header">
+      <h2>Sandbox Control Panel</h2>
+      <button id="btnResume" class="chip-btn active">RESUME</button>
+    </div>
+
+    <div class="section-lbl">Instant Teleport</div>
+    <div class="chip-grid">
+      <button class="chip-btn" data-tp="station">J/D Station (Вокзал)</button>
+      <button class="chip-btn" data-tp="depot">Depot (Депо)</button>
+      <button class="chip-btn" data-tp="metro">Metro Station (Метро)</button>
+      <button class="chip-btn" data-tp="district">Panel District (Микрорайон)</button>
+      <button class="chip-btn" data-tp="highspeed">High-Speed Track (Магистраль)</button>
+    </div>
+
+    <div class="section-lbl">Spawn Transport Nearby</div>
+    <div class="chip-grid">
+      <button class="chip-btn" data-spawn="ed4m">ЭД4М Commuter</button>
+      <button class="chip-btn" data-spawn="metro">Metro Train</button>
+      <button class="chip-btn" data-spawn="tram">City Tram</button>
+      <button class="chip-btn" data-spawn="bus">ЛиАЗ Bus</button>
+      <button class="chip-btn" data-spawn="sapsan">Сапсан Express</button>
+    </div>
+
+    <div class="section-lbl">Traffic Speed &amp; Sandbox Rules</div>
+    <div class="row-control">
+      <span>Traffic Speed: <strong id="speedVal">1.0x</strong></span>
+      <input id="speedSlider" type="range" min="0" max="2.0" step="0.1" value="1.0" />
+    </div>
+    <div class="row-control">
+      <label for="toggleInfStamina">Infinite Grip Stamina</label>
+      <input id="toggleInfStamina" type="checkbox" style="width:22px;height:22px;" />
+    </div>
+
+    <div class="section-lbl">Time of Day</div>
+    <div class="chip-grid">
+      <button class="chip-btn active" data-tod="day">Sunny Day</button>
+      <button class="chip-btn" data-tod="sunset">Golden Sunset</button>
+      <button class="chip-btn" data-tod="night">Atmospheric Night</button>
+    </div>
+
+    <div class="section-lbl">Weather</div>
+    <div class="chip-grid">
+      <button class="chip-btn active" data-weather="clear">Clear</button>
+      <button class="chip-btn" data-weather="rain">Light Rain</button>
+      <button class="chip-btn" data-weather="snow">Snow</button>
+    </div>
+
+    <div class="section-lbl">Cloud APK Export Helper</div>
+    <button id="btnExportApk" class="export-btn">📦 Download APK Build Kit (.ZIP)</button>
+    <div id="exportStatus"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+// 100% Procedural CanvasTextures for Russian Urban & Railway Sandbox
+window.ProcTextures = (function () {
+  const cache = {};
+
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function toTex(canvas, repeatX = 1, repeatY = 1, srgb = true) {
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    if (srgb && THREE.sRGBEncoding) {
+      tex.encoding = THREE.sRGBEncoding;
+    }
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function addNoise(ctx, w, h, alpha = 0.06) {
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    const amt = Math.floor(alpha * 255);
+    for (let i = 0; i < d.length; i += 4) {
+      const n = ((Math.random() - 0.5) * amt) | 0;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n));
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  function getPanelBuilding(nightMode = false) {
+    const key = nightMode ? 'panel_night' : 'panel_day';
+    if (cache[key]) return cache[key];
+    const w = 512, h = 512;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+
+    // Precast concrete base
+    ctx.fillStyle = '#9aa1a8';
+    ctx.fillRect(0, 0, w, h);
+
+    // Panel grid seams (4x5 panels)
+    const cols = 4, rows = 5;
+    const pw = w / cols, ph = h / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let col = 0; col < cols; col++) {
+        const x = col * pw;
+        const y = r * ph;
+        // Subtle shade variation per panel
+        const v = 148 + ((r * 7 + col * 13) % 16);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+        ctx.fillRect(x + 2, y + 2, pw - 4, ph - 4);
+
+        // Panel seam
+        ctx.strokeStyle = '#60666d';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1, y + 1, pw - 2, ph - 2);
+
+        // Window
+        const wx = x + 22, wy = y + 20, ww = pw - 44, wh = ph - 42;
+        ctx.fillStyle = '#333b42';
+        ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+
+        const lit = ((r * 11 + col * 17) % 5 === 0) || ((r + col) % 4 === 1);
+        if (nightMode && lit) {
+          const warm = (r + col) % 2 === 0 ? '#ffd88a' : '#ffeed0';
+          ctx.fillStyle = warm;
+        } else {
+          const grad = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+          grad.addColorStop(0, '#2a3d4d');
+          grad.addColorStop(1, '#1a252e');
+          ctx.fillStyle = grad;
+        }
+        ctx.fillRect(wx, wy, ww, wh);
+
+        // Window frame mullions
+        ctx.fillStyle = '#cfd5db';
+        ctx.fillRect(wx + ww * 0.5 - 2, wy, 4, wh);
+        ctx.fillRect(wx, wy + wh * 0.35, ww, 3);
+
+        // Balcony on alternating columns
+        if (col === 1 || col === 2) {
+          ctx.fillStyle = '#7f878e';
+          ctx.fillRect(x + 12, y + ph - 24, pw - 24, 20);
+          ctx.fillStyle = '#5f676e';
+          ctx.fillRect(x + 12, y + ph - 24, pw - 24, 4);
+        }
+      }
+    }
+    addNoise(ctx, w, h, 0.05);
+    const tex = toTex(c, 2, 3);
+    cache[key] = tex;
+    return tex;
+  }
+
+  function getBrickGarage() {
+    if (cache.brick) return cache.brick;
+    const w = 256, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7d6f67';
+    ctx.fillRect(0, 0, w, h);
+    const bh = 16, bw = 32;
+    for (let y = 0; y < h; y += bh) {
+      const offset = ((y / bh) % 2) * (bw / 2);
+      for (let x = -bw; x < w + bw; x += bw) {
+        const shade = 115 + ((x * 3 + y * 5) % 30);
+        ctx.fillStyle = `rgb(${shade + 24}, ${shade - 10}, ${shade - 22})`;
+        ctx.fillRect(x + offset + 2, y + 2, bw - 3, bh - 3);
+      }
+    }
+    addNoise(ctx, w, h, 0.07);
+    cache.brick = toTex(c, 3, 1);
+    return cache.brick;
+  }
+
+  function getPlatformConcrete() {
+    if (cache.platform) return cache.platform;
+    const w = 512, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7c8288';
+    ctx.fillRect(0, 0, w, h);
+    // Slab joints
+    ctx.strokeStyle = '#5c6166';
+    ctx.lineWidth = 3;
+    for (let x = 0; x <= w; x += 128) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+    }
+    // Yellow safety tactile lines near both edges
+    ctx.fillStyle = '#e8b923';
+    ctx.fillRect(0, 12, w, 14);
+    ctx.fillRect(0, h - 26, w, 14);
+    // Subtle dark edge strip
+    ctx.fillStyle = '#4f5459';
+    ctx.fillRect(0, 0, w, 10);
+    ctx.fillRect(0, h - 10, w, 10);
+    addNoise(ctx, w, h, 0.08);
+    cache.platform = toTex(c, 10, 1);
+    return cache.platform;
+  }
+
+  function getBallast() {
+    if (cache.ballast) return cache.ballast;
+    const w = 256, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#524c46';
+    ctx.fillRect(0, 0, w, h);
+    // Crushed granite stones
+    for (let i = 0; i < 2400; i++) {
+      const x = Math.random() * w;
+      const y = Math.random() * h;
+      const s = 2 + Math.random() * 4;
+      const g = 62 + Math.floor(Math.random() * 58);
+      ctx.fillStyle = `rgb(${g + 6},${g},${g - 5})`;
+      ctx.fillRect(x, y, s, s * 0.8);
+    }
+    cache.ballast = toTex(c, 2, 40);
+    return cache.ballast;
+  }
+
+  function getAsphalt(withTramRails = false) {
+    const key = withTramRails ? 'asphalt_tram' : 'asphalt';
+    if (cache[key]) return cache[key];
+    const w = 512, h = 512;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#33373d';
+    ctx.fillRect(0, 0, w, h);
+    addNoise(ctx, w, h, 0.08);
+
+    // Side curbs & lane markings
+    ctx.fillStyle = '#d7dce0';
+    ctx.fillRect(24, 0, 8, h);
+    ctx.fillRect(w - 32, 0, 8, h);
+
+    // Center double line or tram tracks
+    if (withTramRails) {
+      // Concrete tramway bed in center
+      ctx.fillStyle = '#484d54';
+      ctx.fillRect(w * 0.5 - 90, 0, 180, h);
+      // 4 steel tram rail grooves
+      ctx.fillStyle = '#9aa3ad';
+      const rails = [w * 0.5 - 65, w * 0.5 - 22, w * 0.5 + 22, w * 0.5 + 65];
+      rails.forEach(rx => {
+        ctx.fillRect(rx - 3, 0, 6, h);
+        ctx.fillStyle = '#1d2024';
+        ctx.fillRect(rx + 3, 0, 3, h);
+        ctx.fillStyle = '#9aa3ad';
+      });
+    } else {
+      ctx.fillStyle = '#e0e3e6';
+      ctx.fillRect(w * 0.5 - 8, 0, 5, h);
+      ctx.fillRect(w * 0.5 + 3, 0, 5, h);
+    }
+
+    // Dashed lane dividers
+    ctx.fillStyle = '#d0d4d8';
+    for (let y = 16; y < h; y += 64) {
+      ctx.fillRect(w * 0.23, y, 6, 32);
+      ctx.fillRect(w * 0.77, y, 6, 32);
+    }
+
+    const tex = toTex(c, 1, 18);
+    cache[key] = tex;
+    return tex;
+  }
+
+  function getMetroMarble() {
+    if (cache.marble) return cache.marble;
+    const w = 256, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#dfd8cc';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(130,115,100,0.28)';
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 24; i++) {
+      ctx.beginPath();
+      let x = Math.random() * w, y = 0;
+      ctx.moveTo(x, y);
+      for (let s = 0; s < 6; s++) {
+        x += (Math.random() - 0.5) * 60;
+        y += h / 6;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    addNoise(ctx, w, h, 0.03);
+    cache.marble = toTex(c, 2, 2);
+    return cache.marble;
+  }
+
+  function getMetroGranite() {
+    if (cache.granite) return cache.granite;
+    const w = 256, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#55585c';
+    ctx.fillRect(0, 0, w, h);
+    const ts = 64;
+    for (let y = 0; y < h; y += ts) {
+      for (let x = 0; x < w; x += ts) {
+        const dark = ((x / ts + y / ts) % 2) === 0;
+        ctx.fillStyle = dark ? '#383b40' : '#6f7378';
+        ctx.fillRect(x + 2, y + 2, ts - 4, ts - 4);
+      }
+    }
+    addNoise(ctx, w, h, 0.05);
+    cache.granite = toTex(c, 12, 3);
+    return cache.granite;
+  }
+
+  function getED4MSide() {
+    if (cache.ed4m) return cache.ed4m;
+    const w = 1024, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+
+    // Light grey RZD base
+    ctx.fillStyle = '#cfd4d8';
+    ctx.fillRect(0, 0, w, h);
+
+    // Lower dark grey skirt & corrugation ribs
+    ctx.fillStyle = '#5f666d';
+    ctx.fillRect(0, h * 0.72, w, h * 0.28);
+    ctx.strokeStyle = '#a8b0b8';
+    ctx.lineWidth = 2;
+    for (let y = h * 0.58; y < h * 0.71; y += 6) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    // Iconic RZD Crimson-Red band
+    ctx.fillStyle = '#c81922';
+    ctx.fillRect(0, h * 0.50, w, h * 0.12);
+    // Thin dark accent line
+    ctx.fillStyle = '#40454a';
+    ctx.fillRect(0, h * 0.48, w, 4);
+
+    // Doors at both ends
+    [40, w - 125].forEach(dx => {
+      ctx.fillStyle = '#a9b1b8';
+      ctx.fillRect(dx, 32, 85, h * 0.68);
+      ctx.strokeStyle = '#333';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(dx, 32, 85, h * 0.68);
+      ctx.beginPath(); ctx.moveTo(dx + 42.5, 32); ctx.lineTo(dx + 42.5, 32 + h * 0.68); ctx.stroke();
+      ctx.fillStyle = '#1f2b36';
+      ctx.fillRect(dx + 12, 48, 22, 54);
+      ctx.fillRect(dx + 51, 48, 22, 54);
+    });
+
+    // Passenger windows
+    for (let wx = 165; wx < w - 180; wx += 88) {
+      ctx.fillStyle = '#1b2733';
+      ctx.fillRect(wx, 44, 68, 66);
+      ctx.strokeStyle = '#6c757d';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(wx, 44, 68, 66);
+      // Window reflection highlight
+      ctx.fillStyle = 'rgba(180,220,255,0.16)';
+      ctx.fillRect(wx + 4, 48, 60, 14);
+    }
+
+    // Yellow safety stripe near bottom
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(0, h - 12, w, 6);
+
+    cache.ed4m = toTex(c, 1, 1);
+    return cache.ed4m;
+  }
+
+  function getMetroSide(modern = false) {
+    const key = modern ? 'metro_moskva' : 'metro_nomernoy';
+    if (cache[key]) return cache[key];
+    const w = 1024, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+
+    if (modern) {
+      // Moskva style: silver-white, Moscow sky blue roof/stripe, red door accent
+      ctx.fillStyle = '#dde2e7';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#1466b8';
+      ctx.fillRect(0, 0, w, 34);
+      ctx.fillRect(0, h * 0.60, w, 26);
+      ctx.fillStyle = '#d62828';
+      ctx.fillRect(0, h * 0.72, w, 10);
+      ctx.fillStyle = '#31363b';
+      ctx.fillRect(0, h * 0.76, w, h * 0.24);
+    } else {
+      // Classic Nomernoy: iconic deep blue with crisp white stripe
+      ctx.fillStyle = '#1b4f9c';
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = '#b9c4cf';
+      ctx.fillRect(0, 0, w, 24);
+      ctx.fillStyle = '#f2f5f8';
+      ctx.fillRect(0, h * 0.56, w, 24);
+      // Corrugation lines
+      ctx.strokeStyle = '#133b75';
+      ctx.lineWidth = 2;
+      for (let y = h * 0.68; y < h * 0.94; y += 7) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+    }
+
+    // 4 double doors + windows
+    const doorPositions = [90, 320, 560, 790];
+    doorPositions.forEach(dx => {
+      ctx.fillStyle = modern ? '#21262c' : '#143c78';
+      ctx.fillRect(dx, 38, 92, h * 0.68);
+      ctx.strokeStyle = '#9aa5b1';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(dx, 38, 92, h * 0.68);
+      ctx.fillStyle = '#16222d';
+      ctx.fillRect(dx + 10, 52, 30, 62);
+      ctx.fillRect(dx + 52, 52, 30, 62);
+    });
+
+    const winPositions = [20, 210, 445, 680, 910];
+    winPositions.forEach(wx => {
+      ctx.fillStyle = '#182430';
+      ctx.fillRect(wx, 48, 86, 62);
+      ctx.strokeStyle = '#adb5bd';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(wx, 48, 86, 62);
+    });
+
+    cache[key] = toTex(c, 1, 1);
+    return cache[key];
+  }
+
+  function getTramSide() {
+    if (cache.tram) return cache.tram;
+    const w = 512, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f1efe9';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#c8232c';
+    ctx.fillRect(0, h * 0.54, w, h * 0.46);
+    ctx.fillStyle = '#25292e';
+    ctx.fillRect(0, h * 0.88, w, h * 0.12);
+    for (let wx = 26; wx < w - 50; wx += 78) {
+      ctx.fillStyle = '#1b2631';
+      ctx.fillRect(wx, 38, 60, 82);
+      ctx.strokeStyle = '#495057';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(wx, 38, 60, 82);
+    }
+    cache.tram = toTex(c, 1, 1);
+    return cache.tram;
+  }
+
+  function getBusSide() {
+    if (cache.bus) return cache.bus;
+    const w = 512, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#0d63b8';
+    ctx.fillRect(0, 0, w, h);
+    // White Moscow ribbon accent
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.62);
+    ctx.bezierCurveTo(w * 0.35, h * 0.48, w * 0.65, h * 0.78, w, h * 0.56);
+    ctx.lineTo(w, h * 0.70);
+    ctx.bezierCurveTo(w * 0.65, h * 0.90, w * 0.35, h * 0.62, 0, h * 0.76);
+    ctx.closePath();
+    ctx.fill();
+    // Large dark panoramic windows
+    ctx.fillStyle = '#16202a';
+    ctx.fillRect(18, 28, w - 36, 98);
+    ctx.strokeStyle = '#09437d';
+    ctx.lineWidth = 5;
+    for (let x = 90; x < w - 40; x += 82) {
+      ctx.beginPath(); ctx.moveTo(x, 28); ctx.lineTo(x, 126); ctx.stroke();
+    }
+    cache.bus = toTex(c, 1, 1);
+    return cache.bus;
+  }
+
+  function getSapsanSide() {
+    if (cache.sapsan) return cache.sapsan;
+    const w = 1024, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f2f5f7';
+    ctx.fillRect(0, 0, w, h);
+    // Dark continuous window band
+    ctx.fillStyle = '#151c24';
+    ctx.fillRect(40, 62, w - 80, 52);
+    // Sleek red & grey speed stripes
+    ctx.fillStyle = '#d31924';
+    ctx.fillRect(0, 126, w, 20);
+    ctx.fillStyle = '#5a626a';
+    ctx.fillRect(0, 150, w, 12);
+    ctx.fillStyle = '#2d3338';
+    ctx.fillRect(0, 205, w, 51);
+    // Individual window gloss dividers
+    ctx.fillStyle = '#283440';
+    for (let x = 60; x < w - 80; x += 68) {
+      ctx.fillRect(x, 66, 48, 44);
+    }
+    cache.sapsan = toTex(c, 1, 1);
+    return cache.sapsan;
+  }
+
+  function getBirchBark() {
+    if (cache.birch) return cache.birch;
+    const w = 128, h = 256;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ebebe6';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#262624';
+    for (let i = 0; i < 65; i++) {
+      const y = Math.random() * h;
+      const x = Math.random() * w;
+      const len = 10 + Math.random() * 34;
+      ctx.fillRect(x, y, len, 2 + Math.random() * 3);
+    }
+    cache.birch = toTex(c, 1, 3);
+    return cache.birch;
+  }
+
+  function getSign(text, bg = '#153e75', fg = '#ffffff', border = '#ffffff') {
+    const key = `sign_${text}_${bg}_${fg}`;
+    if (cache[key]) return cache[key];
+    const w = 512, h = 128;
+    const c = makeCanvas(w, h);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = fg;
+    ctx.font = 'bold 42px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2);
+    const tex = toTex(c, 1, 1);
+    cache[key] = tex;
+    return tex;
+  }
+
+  return {
+    getPanelBuilding,
+    getBrickGarage,
+    getPlatformConcrete,
+    getBallast,
+    getAsphalt,
+    getMetroMarble,
+    getMetroGranite,
+    getED4MSide,
+    getMetroSide,
+    getTramSide,
+    getBusSide,
+    getSapsanSide,
+    getBirchBark,
+    getSign
+  };
+})();
+
+// Synthesized Web Audio API Soundscape for Russian Railway & Urban Parkour
+window.SoundEngine = (function () {
+  let ctx = null;
+  let masterGain = null;
+  let windGain = null;
+  let windFilter = null;
+  let motorOsc1 = null;
+  let motorOsc2 = null;
+  let motorGain = null;
+  let motorFilter = null;
+  let noiseBuffer = null;
+
+  let enabled = true;
+  let initialized = false;
+  let clackTimer = 0;
+  let stepTimer = 0;
+
+  function init() {
+    if (initialized) {
+      if (ctx && ctx.state === 'suspended') ctx.resume();
+      return;
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    ctx = new AudioCtx();
+    masterGain = ctx.createGain();
+    masterGain.gain.value = enabled ? 0.55 : 0;
+    masterGain.connect(ctx.destination);
+
+    // Pre-generate 2s white noise buffer for wind, sparks, footsteps, clatter
+    const sr = ctx.sampleRate;
+    noiseBuffer = ctx.createBuffer(1, sr * 2, sr);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+
+    // Continuous wind rush loop
+    const windSrc = ctx.createBufferSource();
+    windSrc.buffer = noiseBuffer;
+    windSrc.loop = true;
+    windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 420;
+    windFilter.Q.value = 0.7;
+    windGain = ctx.createGain();
+    windGain.gain.value = 0.0;
+    windSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(masterGain);
+    windSrc.start();
+
+    // Continuous electric traction motor hum
+    motorOsc1 = ctx.createOscillator();
+    motorOsc2 = ctx.createOscillator();
+    motorOsc1.type = 'sawtooth';
+    motorOsc2.type = 'triangle';
+    motorOsc1.frequency.value = 85;
+    motorOsc2.frequency.value = 170;
+
+    motorFilter = ctx.createBiquadFilter();
+    motorFilter.type = 'lowpass';
+    motorFilter.frequency.value = 340;
+
+    motorGain = ctx.createGain();
+    motorGain.gain.value = 0.0;
+
+    motorOsc1.connect(motorFilter);
+    motorOsc2.connect(motorFilter);
+    motorFilter.connect(motorGain);
+    motorGain.connect(masterGain);
+    motorOsc1.start();
+    motorOsc2.start();
+
+    initialized = true;
+  }
+
+  function setEnabled(val) {
+    enabled = !!val;
+    if (masterGain && ctx) {
+      masterGain.gain.setTargetAtTime(enabled ? 0.55 : 0.0, ctx.currentTime, 0.04);
+    }
+  }
+
+  function isEnabled() {
+    return enabled;
+  }
+
+  function playClackPair(intensity = 0.6) {
+    if (!initialized || !enabled || !ctx) return;
+    const now = ctx.currentTime;
+    // Authentic Russian rail joint double "тук-тук"
+    [0, 0.095].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(idx === 0 ? 115 : 102, t);
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.055);
+      g.gain.setValueAtTime(0.24 * intensity, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(t);
+      osc.stop(t + 0.08);
+
+      // Metallic transient
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1100;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.14 * intensity, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+      nSrc.connect(bp);
+      bp.connect(ng);
+      ng.connect(masterGain);
+      nSrc.start(t);
+      nSrc.stop(t + 0.045);
+    });
+  }
+
+  function playSpark() {
+    if (!initialized || !enabled || !ctx) return;
+    const now = ctx.currentTime;
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = noiseBuffer;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 2800;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    nSrc.connect(hp);
+    hp.connect(g);
+    g.connect(masterGain);
+    nSrc.start(now);
+    nSrc.stop(now + 0.15);
+  }
+
+  function playGrab(release = false) {
+    if (!initialized || !enabled || !ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(release ? 240 : 180, now);
+    osc.frequency.exponentialRampToValueAtTime(release ? 120 : 420, now + 0.06);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.085);
+  }
+
+  function playJump(land = false, surface = 'concrete') {
+    if (!initialized || !enabled || !ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = surface === 'metal' ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(land ? (surface === 'metal' ? 160 : 95) : 140, now);
+    osc.frequency.exponentialRampToValueAtTime(land ? 38 : 65, now + 0.09);
+    g.gain.setValueAtTime(land ? 0.22 : 0.12, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + 0.12);
+  }
+
+  function playFootstep(surface = 'concrete') {
+    if (!initialized || !enabled || !ctx) return;
+    const now = ctx.currentTime;
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = noiseBuffer;
+    const filt = ctx.createBiquadFilter();
+    filt.type = 'bandpass';
+    filt.frequency.value = surface === 'metal' ? 920 : (surface === 'ballast' ? 1600 : 620);
+    filt.Q.value = surface === 'metal' ? 2.5 : 1.0;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(surface === 'metal' ? 0.12 : 0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+    nSrc.connect(filt);
+    filt.connect(g);
+    g.connect(masterGain);
+    nSrc.start(now);
+    nSrc.stop(now + 0.065);
+  }
+
+  function update(dt, playerSpeed, nearestTrainSpeed, nearestTrainDist, isRailVehicle, isWalking, surface) {
+    if (!initialized || !ctx) return;
+    const now = ctx.currentTime;
+
+    // Wind rush scales with player speed (m/s)
+    const speedFactor = Math.min(1, Math.max(0, (playerSpeed - 4) / 36));
+    windGain.gain.setTargetAtTime(enabled ? speedFactor * 0.32 : 0, now, 0.08);
+    windFilter.frequency.setTargetAtTime(320 + speedFactor * 1400, now, 0.08);
+
+    // Electric traction motor hum from nearest/ridden train
+    const prox = Math.max(0, 1 - nearestTrainDist / 48);
+    const trainFactor = Math.min(1, Math.abs(nearestTrainSpeed) / 28) * prox;
+    motorGain.gain.setTargetAtTime(enabled ? trainFactor * 0.14 : 0, now, 0.1);
+    const freq = 65 + Math.abs(nearestTrainSpeed) * 6.2;
+    motorOsc1.frequency.setTargetAtTime(freq, now, 0.08);
+    motorOsc2.frequency.setTargetAtTime(freq * 2.02, now, 0.08);
+    motorFilter.frequency.setTargetAtTime(220 + Math.abs(nearestTrainSpeed) * 28, now, 0.1);
+
+    // Rail clatter "тук-тук" cadence when riding or close to moving rail transport
+    if (isRailVehicle && Math.abs(nearestTrainSpeed) > 2.5 && nearestTrainDist < 34) {
+      const interval = Math.max(0.28, 12.5 / Math.max(3, Math.abs(nearestTrainSpeed)));
+      clackTimer += dt;
+      if (clackTimer >= interval) {
+        clackTimer = 0;
+        playClackPair(prox * 0.85);
+      }
+    }
+
+    // Footsteps
+    if (isWalking) {
+      stepTimer += dt;
+      if (stepTimer >= 0.34) {
+        stepTimer = 0;
+        playFootstep(surface);
+      }
+    } else {
+      stepTimer = 0.25;
+    }
+  }
+
+  return {
+    init,
+    setEnabled,
+    isEnabled,
+    playSpark,
+    playGrab,
+    playJump,
+    playFootstep,
+    update
+  };
+})();
+
+// 100% Procedural Russian Urban, Railway & Underground Metro World
+window.GameWorld = (function () {
+  const colliders = [];   // { minX, maxX, minY, maxY, minZ, maxZ, surface }
+  const ramps = [];       // { minX, maxX, z1, z2, y1, y2, surface }
+  const gantries = [];    // { minX, maxX, z, yBottom, yTop } (crouchable low bridges/wires)
+  const lightsNight = []; // point/spot lights & emissive mats toggled at night
+  const intervalClockCanvases = [];
+  const teleports = {
+    station: { x: 4.5, y: 1.3, z: 12, yaw: -0.4 },
+    depot:   { x: 34.0, y: 1.3, z: -42, yaw: 0.2 },
+    metro:   { x: -8.0, y: -9.8, z: -18, yaw: 0.4 },
+    district:{ x: -35.0, y: 0.2, z: 10, yaw: -1.1 },
+    highspeed:{ x: 47.0, y: 0.2, z: 0, yaw: -1.3 }
+  };
+
+  let sceneRef = null;
+  let sunLight = null;
+  let hemiLight = null;
+  let metroLights = [];
+  let panelMatDay = null;
+  let panelMatNight = null;
+  let panelInstanced = null;
+  let weatherPoints = null;
+  let weatherVel = null;
+  let currentWeather = 'clear';
+  let currentTod = 'day';
+  let crossingArms = [];
+  let crossingLights = [];
+  let parkedCarsGroup = null;
+  let escalatorSteps = [];
+
+  function addBoxCollider(cx, cy, cz, w, h, d, surface = 'concrete') {
+    colliders.push({
+      minX: cx - w / 2, maxX: cx + w / 2,
+      minY: cy - h / 2, maxY: cy + h / 2,
+      minZ: cz - d / 2, maxZ: cz + d / 2,
+      surface
+    });
+  }
+
+  function addMeshBox(parent, w, h, d, x, y, z, mat, registerCollider = true, surface = 'concrete') {
+    const geo = new THREE.BoxGeometry(w, h, d);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    if (registerCollider) addBoxCollider(x, y, z, w, h, d, surface);
+    return mesh;
+  }
+
+  function buildGroundWithMetroCutout(root) {
+    // Ground is at Y = 0, split into slabs leaving a clean shaft/station cutout at X:[-27, 0], Z:[-52, +32]
+    const groundMat = new THREE.MeshLambertMaterial({ color: 0x4b5642 });
+    const concreteGroundMat = new THREE.MeshLambertMaterial({ color: 0x62676b });
+
+    // West ground (X < -27)
+    addMeshBox(root, 120, 1, 560, -87, -0.5, 0, groundMat, true, 'concrete');
+    // East ground (X > 0)
+    addMeshBox(root, 120, 1, 560, 60, -0.5, 0, concreteGroundMat, true, 'ballast');
+    // North of cutout (X: -27..0, Z: -280..-52)
+    addMeshBox(root, 27, 1, 228, -13.5, -0.5, -166, concreteGroundMat, true, 'concrete');
+    // South of cutout (X: -27..0, Z: +32..+280)
+    addMeshBox(root, 27, 1, 248, -13.5, -0.5, 156, concreteGroundMat, true, 'concrete');
+    // Bridge roof over underground metro station (so you can walk on the avenue above!)
+    // Leaves escalator stairwell opening at X:[-13, -7], Z:[-8, +30]
+    addMeshBox(root, 14, 1, 84, -20, -0.5, -10, concreteGroundMat, true, 'concrete');
+    addMeshBox(root, 7, 1, 84, -3.5, -0.5, -10, concreteGroundMat, true, 'concrete');
+    addMeshBox(root, 6, 1, 44, -10, -0.5, -30, concreteGroundMat, true, 'concrete');
+  }
+
+  function buildAvenueAndTramNetwork(root) {
+    const asphaltTramMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getAsphalt(true) });
+    const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(24, 520), asphaltTramMat);
+    roadMesh.rotation.x = -Math.PI / 2;
+    roadMesh.position.set(-24, 0.03, 0);
+    root.add(roadMesh);
+
+    // Cross-street at Level Crossing (Z = +92)
+    const crossMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getAsphalt(false) });
+    const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(14, 115), crossMat);
+    crossRoad.rotation.x = -Math.PI / 2;
+    crossRoad.rotation.z = Math.PI / 2;
+    crossRoad.position.set(18, 0.04, 92);
+    root.add(crossRoad);
+
+    // Tram/Bus Stops along Avenue (Z = -80, +48)
+    const stopMat = new THREE.MeshLambertMaterial({ color: 0x2f3b47 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x1665b8 });
+    [-80, 48].forEach(sz => {
+      // West stop (for buses)
+      addMeshBox(root, 3.2, 0.25, 10, -35.5, 0.12, sz, stopMat, true, 'concrete');
+      addMeshBox(root, 2.8, 0.2, 8.5, -35.5, 2.8, sz, roofMat, true, 'metal');
+      addMeshBox(root, 0.2, 2.6, 8.5, -36.8, 1.4, sz, stopMat, true, 'metal');
+      // Tram island stop
+      addMeshBox(root, 2.4, 0.25, 12, -16.5, 0.12, sz, stopMat, true, 'concrete');
+      addMeshBox(root, 2.2, 0.2, 9, -16.5, 2.8, sz, roofMat, true, 'metal');
+      addMeshBox(root, 0.18, 2.6, 0.18, -16.5, 1.4, sz - 4, stopMat, false);
+      addMeshBox(root, 0.18, 2.6, 0.18, -16.5, 1.4, sz + 4, stopMat, false);
+    });
+
+    // Overhead tram catenary poles & wires (Instanced)
+    const poleGeo = new THREE.CylinderGeometry(0.14, 0.18, 6.2, 8);
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0x454d55 });
+    const poles = [];
+    for (let z = -220; z <= 220; z += 28) {
+      poles.push({ x: -35, z });
+      poles.push({ x: -13, z });
+    }
+    const poleInst = new THREE.InstancedMesh(poleGeo, poleMat, poles.length);
+    const dummy = new THREE.Object3D();
+    poles.forEach((p, i) => {
+      dummy.position.set(p.x, 3.1, p.z);
+      dummy.updateMatrix();
+      poleInst.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(poleInst);
+
+    // Overhead tram wires
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x1b2026 });
+    [-25.5, -20.5].forEach(wx => {
+      const wire = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 520), wireMat);
+      wire.position.set(wx, 5.45, 0);
+      root.add(wire);
+    });
+    for (let z = -220; z <= 220; z += 28) {
+      const span = new THREE.Mesh(new THREE.BoxGeometry(22, 0.08, 0.08), wireMat);
+      span.position.set(-24, 5.7, z);
+      root.add(span);
+      gantries.push({ minX: -35, maxX: -13, z, yBottom: 5.2, yTop: 5.8 });
+    }
+  }
+
+  function buildPanelDistrict(root) {
+    // Instanced Soviet/Russian Panel Apartment Blocks (Панельки)
+    panelMatDay = new THREE.MeshLambertMaterial({ map: ProcTextures.getPanelBuilding(false) });
+    panelMatNight = new THREE.MeshLambertMaterial({ map: ProcTextures.getPanelBuilding(true) });
+
+    const buildings = [
+      { x: -64, z: -155, w: 18, h: 24, d: 34 },
+      { x: -64, z: -95,  w: 18, h: 16, d: 30 },
+      { x: -64, z: -38,  w: 18, h: 28, d: 32 },
+      { x: -64, z: 22,   w: 18, h: 18, d: 30 },
+      { x: -64, z: 132,  w: 18, h: 26, d: 36 },
+      { x: -64, z: 192,  w: 18, h: 16, d: 32 },
+      { x: -94, z: -120, w: 16, h: 30, d: 40 },
+      { x: -94, z: -20,  w: 16, h: 22, d: 38 },
+      { x: -94, z: 65,   w: 16, h: 30, d: 40 },
+      { x: -94, z: 160,  w: 16, h: 24, d: 38 }
+    ];
+
+    const unitGeo = new THREE.BoxGeometry(1, 1, 1);
+    panelInstanced = new THREE.InstancedMesh(unitGeo, panelMatDay, buildings.length);
+    const dummy = new THREE.Object3D();
+    buildings.forEach((b, i) => {
+      dummy.position.set(b.x, b.h / 2, b.z);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.updateMatrix();
+      panelInstanced.setMatrixAt(i, dummy.matrix);
+      addBoxCollider(b.x, b.h / 2, b.z, b.w, b.h, b.d, 'concrete');
+    });
+    root.add(panelInstanced);
+
+    // Brick Garages (parkour stepping stones near avenue!)
+    const brickMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getBrickGarage() });
+    const garageRows = [
+      { x: -45, z: -60, count: 5 },
+      { x: -45, z: 18,  count: 4 },
+      { x: -45, z: 120, count: 5 }
+    ];
+    garageRows.forEach(row => {
+      for (let i = 0; i < row.count; i++) {
+        const gz = row.z + i * 6.5;
+        addMeshBox(root, 6.2, 3.0, 6.0, row.x, 1.5, gz, brickMat, true, 'concrete');
+      }
+      // Step-up dumpster / utility box next to first garage
+      addMeshBox(root, 2.2, 1.4, 2.2, row.x + 4.3, 0.7, row.z, new THREE.MeshLambertMaterial({ color: 0x3b6e52 }), true, 'metal');
+    });
+
+    // Instanced Birch Trees (Берёзы)
+    const trunkGeo = new THREE.CylinderGeometry(0.18, 0.26, 5.0, 6);
+    const trunkMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getBirchBark() });
+    const crownGeo = new THREE.DodecahedronGeometry(2.3, 1);
+    const crownMat = new THREE.MeshLambertMaterial({ color: 0x4b8f44 });
+
+    const treeSpots = [];
+    for (let z = -190; z <= 190; z += 19) {
+      if (Math.abs(z - 92) < 12) continue; // skip cross-street
+      treeSpots.push({ x: -39, z: z + (z % 3) });
+      treeSpots.push({ x: -50, z: z + 7 });
+    }
+    const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeSpots.length);
+    const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, treeSpots.length);
+    treeSpots.forEach((t, i) => {
+      const s = 0.85 + (i % 4) * 0.12;
+      dummy.position.set(t.x, 2.5 * s, t.z);
+      dummy.scale.set(s, s, s);
+      dummy.updateMatrix();
+      trunkInst.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(t.x, 5.4 * s, t.z);
+      dummy.scale.set(s * 1.1, s * 1.3, s * 1.1);
+      dummy.updateMatrix();
+      crownInst.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(trunkInst);
+    root.add(crownInst);
+  }
+
+  function buildRailwayStationAndDepot(root) {
+    const ballastMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getBallast() });
+    const sleeperMat = new THREE.MeshLambertMaterial({ color: 0x3b3129 });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x9aa4ae });
+    const platformMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getPlatformConcrete() });
+
+    // Ballast beds for Commuter Rails (X=10.5, 16.5), Depot Siding (X=34), High-Speed (X=54, 62)
+    [10.5, 16.5, 34, 54, 62].forEach((tx, idx) => {
+      const len = idx === 2 ? 130 : 520;
+      const cz = idx === 2 ? -90 : 0;
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, len), ballastMat);
+      bed.position.set(tx, 0.08, cz);
+      root.add(bed);
+
+      // Left and right steel rails
+      [-0.76, 0.76].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.18, len), railMat);
+        rail.position.set(tx + rx, 0.28, cz);
+        root.add(rail);
+      });
+    });
+
+    // Instanced sleepers across all tracks
+    const sleeperGeo = new THREE.BoxGeometry(2.6, 0.12, 0.28);
+    const sleeperCoords = [];
+    [10.5, 16.5, 54, 62].forEach(tx => {
+      for (let z = -255; z <= 255; z += 1.4) sleeperCoords.push({ x: tx, z });
+    });
+    for (let z = -150; z <= -30; z += 1.5) sleeperCoords.push({ x: 34, z });
+
+    const sleeperInst = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperCoords.length);
+    const dummy = new THREE.Object3D();
+    sleeperCoords.forEach((s, i) => {
+      dummy.position.set(s.x, 0.18, s.z);
+      dummy.updateMatrix();
+      sleeperInst.setMatrixAt(i, dummy.matrix);
+    });
+    root.add(sleeperInst);
+
+    // Commuter Platforms 1 & 2 (X = 4.5 and X = 22.5, Y = 1.15)
+    [4.5, 22.5].forEach((px, idx) => {
+      addMeshBox(root, 6.2, 1.15, 130, px, 0.575, 0, platformMat, true, 'concrete');
+      // End ramps down to track level
+      ramps.push({ minX: px - 3, maxX: px + 3, z1: 65, z2: 71, y1: 1.15, y2: 0.0, surface: 'concrete' });
+      ramps.push({ minX: px - 3, maxX: px + 3, z1: -71, z2: -65, y1: 0.0, y2: 1.15, surface: 'concrete' });
+
+      // Platform Canopy (RZD grey/green/red roof at Y = 4.55)
+      const canopyMat = new THREE.MeshLambertMaterial({ color: 0x3b5249 });
+      addMeshBox(root, 4.8, 0.25, 76, px, 4.55, 0, canopyMat, true, 'metal');
+      for (let pz = -32; pz <= 32; pz += 16) {
+        addMeshBox(root, 0.35, 3.3, 0.35, px, 2.8, pz, new THREE.MeshLambertMaterial({ color: 0x6c757d }), false);
+      }
+
+      // Station Signage
+      const signMat = new THREE.MeshBasicMaterial({
+        map: ProcTextures.getSign(idx === 0 ? 'ВОКЗАЛ • ПЛАТФОРМА 1' : 'ВОКЗАЛ • ПЛАТФОРМА 2', '#1c2b3a', '#ffffff', '#d62828')
+      });
+      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.9, 4.2), signMat);
+      sign.position.set(px + (idx === 0 ? 2.4 : -2.4), 4.0, 14);
+      root.add(sign);
+    });
+
+    // Pedestrian Overpass (Пешеходный мост) at Z = -22, deck Y = 7.4
+    const bridgeSteel = new THREE.MeshLambertMaterial({ color: 0x5c6670 });
+    const cageMat = new THREE.MeshLambertMaterial({ color: 0x2d3339, wireframe: true });
+    addMeshBox(root, 56, 0.45, 4.0, 14, 7.2, -22, bridgeSteel, true, 'metal');
+    // Safety cage walls & roof (climbable onto roof at Y = 9.9!)
+    addMeshBox(root, 56, 2.4, 0.15, 14, 8.5, -24, cageMat, true, 'metal');
+    addMeshBox(root, 56, 2.4, 0.15, 14, 8.5, -20, cageMat, true, 'metal');
+    addMeshBox(root, 56, 0.2, 4.2, 14, 9.8, -22, bridgeSteel, true, 'metal');
+    // Support pillars
+    [-11, 4.5, 22.5, 40].forEach(bx => {
+      addMeshBox(root, 0.6, 7.2, 0.6, bx, 3.6, -22, bridgeSteel, false);
+    });
+    // Stairs from Platform 1 (X=4.5) and Avenue (X=-12)
+    ramps.push({ minX: 2.5, maxX: 6.5, z1: -34, z2: -22, y1: 1.15, y2: 7.45, surface: 'metal' });
+    addMeshBox(root, 4.0, 0.3, 13.5, 4.5, 4.2, -28, bridgeSteel, false); // visual stair slope placeholder
+    const stair1 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.3, 13.8), bridgeSteel);
+    stair1.position.set(4.5, 4.3, -28);
+    stair1.rotation.x = Math.atan2(6.3, 12);
+    root.add(stair1);
+
+    ramps.push({ minX: 20.5, maxX: 24.5, z1: -34, z2: -22, y1: 1.15, y2: 7.45, surface: 'metal' });
+    const stair2 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.3, 13.8), bridgeSteel);
+    stair2.position.set(22.5, 4.3, -28);
+    stair2.rotation.x = Math.atan2(6.3, 12);
+    root.add(stair2);
+
+    // Railway Catenary Gantries (X = 7.5 to 20.0, Y = 6.25)
+    const gantryMat = new THREE.MeshLambertMaterial({ color: 0x626b73 });
+    const wireMat = new THREE.MeshBasicMaterial({ color: 0x1a1e24 });
+    for (let z = -230; z <= 230; z += 36) {
+      addMeshBox(root, 0.32, 7.2, 0.32, 7.6, 3.6, z, gantryMat, false);
+      addMeshBox(root, 0.32, 7.2, 0.32, 19.4, 3.6, z, gantryMat, false);
+      addMeshBox(root, 12.4, 0.32, 0.32, 13.5, 6.4, z, gantryMat, false);
+      gantries.push({ minX: 7.5, maxX: 19.5, z, yBottom: 5.55, yTop: 6.55 });
+    }
+    [10.5, 16.5, 54, 62].forEach(wx => {
+      const contactWire = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 520), wireMat);
+      contactWire.position.set(wx, 5.55, 0);
+      root.add(contactWire);
+    });
+
+    // High-Speed Rail Corridor Fencing & Gantries (X = 48 .. 68)
+    const fenceMat = new THREE.MeshLambertMaterial({ color: 0x56636e });
+    addMeshBox(root, 0.25, 2.2, 520, 48.5, 1.1, 0, fenceMat, true, 'metal');
+    addMeshBox(root, 0.25, 2.2, 520, 67.5, 1.1, 0, fenceMat, true, 'metal');
+    for (let z = -220; z <= 220; z += 40) {
+      addMeshBox(root, 0.35, 7.2, 0.35, 50, 3.6, z, gantryMat, false);
+      addMeshBox(root, 0.35, 7.2, 0.35, 66, 3.6, z, gantryMat, false);
+      addMeshBox(root, 16.5, 0.35, 0.35, 58, 6.4, z, gantryMat, false);
+      gantries.push({ minX: 50, maxX: 66, z, yBottom: 5.55, yTop: 6.55 });
+    }
+
+    // Level Crossing Barriers at Z = +92
+    const barrierMat = new THREE.MeshLambertMaterial({ color: 0xd92626 });
+    const postMat = new THREE.MeshLambertMaterial({ color: 0x333940 });
+    [[7.5, 85], [19.5, 99]].forEach(([bx, bz], i) => {
+      addMeshBox(root, 0.4, 1.4, 0.4, bx, 0.7, bz, postMat, false);
+      const armPivot = new THREE.Group();
+      armPivot.position.set(bx, 1.15, bz);
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, 6.8), barrierMat);
+      arm.position.set(0, 0, i === 0 ? 3.4 : -3.4);
+      armPivot.add(arm);
+      root.add(armPivot);
+      crossingArms.push(armPivot);
+
+      const lamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.22, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff2222 })
+      );
+      lamp.position.set(bx, 2.2, bz);
+      root.add(lamp);
+      crossingLights.push(lamp);
+    });
+
+    // Railway Depot Shed (Депо) at X = 30 .. 41, Z = -135 .. -72
+    const depotWallMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getBrickGarage() });
+    const depotRoofMat = new THREE.MeshLambertMaterial({ color: 0x3a4752 });
+    addMeshBox(root, 0.6, 8.0, 62, 29.2, 4.0, -103, depotWallMat, true, 'concrete');
+    addMeshBox(root, 0.6, 8.0, 62, 39.2, 4.0, -103, depotWallMat, true, 'concrete');
+    addMeshBox(root, 10.6, 0.5, 62, 34.2, 8.2, -103, depotRoofMat, true, 'metal');
+    const depotSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.5, 1.8),
+      new THREE.MeshBasicMaterial({ map: ProcTextures.getSign('ДЕПО • ОПАСНО 3000В', '#8c1c1c', '#ffffff', '#facc15') })
+    );
+    depotSign.position.set(34.2, 6.8, -71.8);
+    root.add(depotSign);
+
+    // Parked climbable ED4M static car inside Depot (X = 34, Z = -88)
+    buildStaticParkedCar(root, 34, -88);
+  }
+
+  function buildStaticParkedCar(root, x, z) {
+    parkedCarsGroup = new THREE.Group();
+    const sideMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getED4MSide() });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x7e858c });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.3, 18), sideMat);
+    body.position.set(x, 2.55, z);
+    parkedCarsGroup.add(body);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.3, 18), roofMat);
+    roof.position.set(x, 4.35, z);
+    parkedCarsGroup.add(roof);
+    root.add(parkedCarsGroup);
+    addBoxCollider(x, 2.7, z, 3.2, 3.6, 18, 'metal');
+
+    // Service catwalk next to parked car so player can easily climb up
+    const catwalkMat = new THREE.MeshLambertMaterial({ color: 0x4f5b66 });
+    addMeshBox(root, 1.4, 0.2, 16, x - 2.6, 3.0, z, catwalkMat, true, 'metal');
+    ramps.push({ minX: x - 3.3, maxX: x - 1.9, z1: z + 8, z2: z + 15, y1: 3.1, y2: 0.0, surface: 'metal' });
+  }
+
+  function buildMetroLine(root) {
+    // Street-level Metro Entrance Pavilion (X = -10, Z = +28)
+    const pavMat = new THREE.MeshLambertMaterial({ color: 0x26323d });
+    addMeshBox(root, 7.6, 3.6, 0.4, -10, 1.8, 31.5, pavMat, true, 'concrete');
+    addMeshBox(root, 0.4, 3.6, 8.0, -13.6, 1.8, 27.5, pavMat, true, 'concrete');
+    addMeshBox(root, 0.4, 3.6, 8.0, -6.4, 1.8, 27.5, pavMat, true, 'concrete');
+    addMeshBox(root, 8.0, 0.35, 8.5, -10, 3.75, 27.5, pavMat, true, 'metal');
+
+    const metroSign = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.8, 1.4),
+      new THREE.MeshBasicMaterial({ map: ProcTextures.getSign('М • МЕТРОПОЛИТЕН', '#0f3d7a', '#ffffff', '#e63946') })
+    );
+    metroSign.position.set(-10, 4.4, 23.2);
+    metroSign.rotation.y = Math.PI;
+    root.add(metroSign);
+
+    // Escalator Descent Ramp from (X=-10, Z=+26, Y=0) down to (X=-10, Z=-4, Y=-10)
+    ramps.push({ minX: -12.6, maxX: -7.4, z1: -4, z2: 26, y1: -10.0, y2: 0.0, surface: 'metal' });
+    const escLen = Math.hypot(30, 10);
+    const escSlope = new THREE.Mesh(
+      new THREE.BoxGeometry(5.2, 0.6, escLen),
+      new THREE.MeshLambertMaterial({ color: 0x3b4249 })
+    );
+    escSlope.position.set(-10, -5.2, 11);
+    escSlope.rotation.x = Math.atan2(10, 30);
+    root.add(escSlope);
+
+    // Escalator glowing handrails & moving step ribs
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x16191d });
+    [-12.2, -10.0, -7.8].forEach(hx => {
+      const hr = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, escLen), railMat);
+      hr.position.set(hx, -4.4, 11);
+      hr.rotation.x = Math.atan2(10, 30);
+      root.add(hr);
+    });
+    for (let i = 0; i < 18; i++) {
+      const step = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.12, 0.45),
+        new THREE.MeshLambertMaterial({ color: 0x76808a })
+      );
+      step.userData.t = i / 18;
+      root.add(step);
+      escalatorSteps.push(step);
+    }
+
+    // Underground Metro Station Hall (Y = -10, Z = -50 .. +10, X = -27 .. -2)
+    const graniteMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getMetroGranite() });
+    const marbleMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getMetroMarble() });
+    const platformEdgeMat = new THREE.MeshLambertMaterial({ color: 0xeab308 });
+
+    // Station island platform (X = -11 .. -3, Y = -10, Z = -50 .. +10)
+    addMeshBox(root, 9.0, 1.2, 60, -7.5, -10.6, -20, graniteMat, true, 'concrete');
+    addMeshBox(root, 0.35, 0.05, 60, -11.8, -9.98, -20, platformEdgeMat, false);
+    // Side floor east of escalator
+    addMeshBox(root, 5.0, 1.2, 60, -2.5, -10.6, -20, graniteMat, true, 'concrete');
+
+    // Marble columns along platform
+    for (let z = -44; z <= 4; z += 12) {
+      addMeshBox(root, 1.2, 5.4, 1.2, -5.8, -7.3, z, marbleMat, true, 'concrete');
+      // Overhead luminous ceiling strip
+      const lightStrip = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 0.18, 6.0),
+        new THREE.MeshBasicMaterial({ color: 0xfff3d6 })
+      );
+      lightStrip.position.set(-8.5, -4.6, z);
+      root.add(lightStrip);
+    }
+
+    // Station vault ceiling
+    addMeshBox(root, 26, 0.8, 62, -14, -4.1, -20, marbleMat, false);
+
+    // Metro Track Bed (X = -24 .. -12, Y = -11.2, full tunnel length Z = -260 .. +260)
+    addMeshBox(root, 14, 0.6, 520, -18.5, -11.5, 0, new THREE.MeshLambertMaterial({ color: 0x26292e }), true, 'ballast');
+    [-21.5, -15.5].forEach(tx => {
+      [-0.75, 0.75].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 520), new THREE.MeshLambertMaterial({ color: 0x8f99a3 }));
+        rail.position.set(tx + rx, -11.1, 0);
+        root.add(rail);
+      });
+      // Bright yellow/orange third rail (контактный рельс)
+      const thirdRail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 520), new THREE.MeshBasicMaterial({ color: 0xf59e0b }));
+      thirdRail.position.set(tx - 1.15, -11.0, 0);
+      root.add(thirdRail);
+    });
+
+    // Interval Clock at south & north ends of metro platform
+    [-49, 8].forEach(cz => {
+      const cCanvas = document.createElement('canvas');
+      cCanvas.width = 256; cCanvas.height = 96;
+      const cTex = new THREE.CanvasTexture(cCanvas);
+      intervalClockCanvases.push({ canvas: cCanvas, tex: cTex });
+      const clockMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.9, 0.3),
+        new THREE.MeshBasicMaterial({ map: cTex })
+      );
+      clockMesh.position.set(-7.5, -6.2, cz);
+      root.add(clockMesh);
+    });
+
+    // Illuminated Concrete Metro Tunnels (North: Z < -50, South: Z > +10)
+    const tunnelMat = new THREE.MeshLambertMaterial({ color: 0x3b4047 });
+    const cableMat = new THREE.MeshLambertMaterial({ color: 0x1a1d21 });
+    const tunnelLampMat = new THREE.MeshBasicMaterial({ color: 0xffe4b5 });
+
+    [[-260, -50], [10, 260]].forEach(([z1, z2]) => {
+      const len = z2 - z1;
+      const midZ = (z1 + z2) / 2;
+      // Left wall, right wall, ceiling
+      addMeshBox(root, 0.8, 6.2, len, -25.2, -8.3, midZ, tunnelMat, true, 'concrete');
+      addMeshBox(root, 0.8, 6.2, len, -11.8, -8.3, midZ, tunnelMat, true, 'concrete');
+      addMeshBox(root, 14.2, 0.7, len, -18.5, -4.9, midZ, tunnelMat, true, 'concrete');
+      // Tunnel wall cables
+      for (let h = -9.6; h <= -7.6; h += 0.65) {
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, len), cableMat);
+        cab.position.set(-24.7, h, midZ);
+        root.add(cab);
+      }
+      // Tunnel lights every 24m
+      for (let lz = z1 + 12; lz < z2; lz += 24) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 1.4), tunnelLampMat);
+        lamp.position.set(-18.5, -5.35, lz);
+        root.add(lamp);
+      }
+    });
+
+    // Underground point lights so the metro station is brightly lit even during Day/Night
+    [-36, -16, 4].forEach(lz => {
+      const pl = new THREE.PointLight(0xffe9c4, 1.2, 34);
+      pl.position.set(-8.5, -5.4, lz);
+      root.add(pl);
+      metroLights.push(pl);
+    });
+  }
+
+  function buildStreetlights(root) {
+    const poleMat = new THREE.MeshLambertMaterial({ color: 0x2c343d });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+    for (let z = -180; z <= 180; z += 45) {
+      [-34, 4.5].forEach(sx => {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 6.5, 6), poleMat);
+        pole.position.set(sx, 3.25, z);
+        root.add(pole);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), bulbMat);
+        bulb.position.set(sx + (sx < 0 ? 0.6 : -0.6), 6.4, z);
+        root.add(bulb);
+        lightsNight.push(bulb);
+      });
+    }
+  }
+
+  function buildWeather(root) {
+    const count = 900;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    weatherVel = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 90;
+      pos[i * 3 + 1] = Math.random() * 35;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 90;
+      weatherVel[i] = 0.8 + Math.random() * 0.5;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const mat = new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.22, transparent: true, opacity: 0.7 });
+    weatherPoints = new THREE.Points(geo, mat);
+    weatherPoints.visible = false;
+    root.add(weatherPoints);
+  }
+
+  function setTimeOfDay(mode) {
+    currentTod = mode;
+    if (!sceneRef) return;
+    if (mode === 'day') {
+      sceneRef.background = new THREE.Color(0x88bde6);
+      sceneRef.fog = new THREE.FogExp2(0x88bde6, 0.0042);
+      sunLight.color.setHex(0xfff4e0);
+      sunLight.intensity = 1.15;
+      sunLight.position.set(60, 95, 45);
+      hemiLight.color.setHex(0xbfdbfe);
+      hemiLight.groundColor.setHex(0x475569);
+      hemiLight.intensity = 0.72;
+      if (panelInstanced && panelMatDay) panelInstanced.material = panelMatDay;
+    } else if (mode === 'sunset') {
+      sceneRef.background = new THREE.Color(0xd9724e);
+      sceneRef.fog = new THREE.FogExp2(0xc4684d, 0.0052);
+      sunLight.color.setHex(0xff9e5e);
+      sunLight.intensity = 1.05;
+      sunLight.position.set(-90, 26, 65);
+      hemiLight.color.setHex(0xfda4af);
+      hemiLight.groundColor.setHex(0x312e45);
+      hemiLight.intensity = 0.55;
+      if (panelInstanced && panelMatNight) panelInstanced.material = panelMatNight;
+    } else {
+      // Atmospheric Night
+      sceneRef.background = new THREE.Color(0x0b1220);
+      sceneRef.fog = new THREE.FogExp2(0x0b1220, 0.0068);
+      sunLight.color.setHex(0x5274a8);
+      sunLight.intensity = 0.35;
+      sunLight.position.set(40, 70, -40);
+      hemiLight.color.setHex(0x1e293b);
+      hemiLight.groundColor.setHex(0x090d16);
+      hemiLight.intensity = 0.42;
+      if (panelInstanced && panelMatNight) panelInstanced.material = panelMatNight;
+    }
+    lightsNight.forEach(b => {
+      b.material.color.setHex(mode === 'night' ? 0xffe29a : (mode === 'sunset' ? 0xffcc70 : 0x64748b));
+    });
+  }
+
+  function setWeather(mode) {
+    currentWeather = mode;
+    if (!weatherPoints) return;
+    if (mode === 'clear') {
+      weatherPoints.visible = false;
+    } else if (mode === 'rain') {
+      weatherPoints.visible = true;
+      weatherPoints.material.color.setHex(0xa5c8e8);
+      weatherPoints.material.size = 0.18;
+    } else {
+      weatherPoints.visible = true;
+      weatherPoints.material.color.setHex(0xf8fafc);
+      weatherPoints.material.size = 0.32;
+    }
+  }
+
+  function update(dt, elapsed, playerPos, nearestTrainToCrossingDist) {
+    // Update metro interval clocks
+    const sec = Math.floor(elapsed % 120);
+    const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+    const ss = String(sec % 60).padStart(2, '0');
+    if (Math.floor(elapsed * 2) !== Math.floor((elapsed - dt) * 2)) {
+      intervalClockCanvases.forEach(item => {
+        const ctx = item.canvas.getContext('2d');
+        ctx.fillStyle = '#090d12';
+        ctx.fillRect(0, 0, 256, 96);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(3, 3, 250, 90);
+        ctx.fillStyle = '#ef4444';
+        ctx.font = 'bold 54px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${mm}:${ss}`, 128, 50);
+        item.tex.needsUpdate = true;
+      });
+    }
+
+    // Animate escalator steps moving smoothly
+    escalatorSteps.forEach(step => {
+      step.userData.t = (step.userData.t + dt * 0.14) % 1;
+      const t = step.userData.t;
+      step.position.set(-10, -10 + t * 10, -4 + t * 30);
+    });
+
+    // Level crossing barriers lower when a commuter train is near Z = +92
+    const trainNear = nearestTrainToCrossingDist < 42;
+    const targetRot = trainNear ? 0 : -Math.PI / 2.2;
+    crossingArms.forEach(arm => {
+      arm.rotation.x += (targetRot - arm.rotation.x) * Math.min(1, dt * 4);
+    });
+    const flash = trainNear && (Math.sin(elapsed * 10) > 0);
+    crossingLights.forEach(l => {
+      l.material.color.setHex(flash ? 0xff2020 : 0x451212);
+    });
+
+    // Weather particles follow player horizontally
+    if (weatherPoints && weatherPoints.visible) {
+      weatherPoints.position.set(playerPos.x, Math.max(0, playerPos.y), playerPos.z);
+      const posAttr = weatherPoints.geometry.getAttribute('position');
+      const arr = posAttr.array;
+      const fallSpeed = currentWeather === 'rain' ? 24 : 4.2;
+      const drift = currentWeather === 'rain' ? 2.5 : Math.sin(elapsed) * 1.4;
+      for (let i = 0; i < weatherVel.length; i++) {
+        arr[i * 3 + 1] -= fallSpeed * weatherVel[i] * dt;
+        arr[i * 3] += drift * dt;
+        if (arr[i * 3 + 1] < -2) {
+          arr[i * 3 + 1] = 32;
+          arr[i * 3] = (Math.random() - 0.5) * 90;
+          arr[i * 3 + 2] = (Math.random() - 0.5) * 90;
+        }
+      }
+      posAttr.needsUpdate = true;
+    }
+  }
+
+  function init(scene) {
+    sceneRef = scene;
+    const root = new THREE.Group();
+    scene.add(root);
+
+    hemiLight = new THREE.HemisphereLight(0xbfdbfe, 0x475569, 0.72);
+    scene.add(hemiLight);
+
+    sunLight = new THREE.DirectionalLight(0xfff4e0, 1.15);
+    sunLight.position.set(60, 95, 45);
+    scene.add(sunLight);
+
+    buildGroundWithMetroCutout(root);
+    buildAvenueAndTramNetwork(root);
+    buildPanelDistrict(root);
+    buildRailwayStationAndDepot(root);
+    buildMetroLine(root);
+    buildStreetlights(root);
+    buildWeather(root);
+    setTimeOfDay('day');
+  }
+
+  return {
+    init,
+    update,
+    setTimeOfDay,
+    setWeather,
+    colliders,
+    ramps,
+    gantries,
+    teleports,
+    getCurrentTod: () => currentTod,
+    getCurrentWeather: () => currentWeather
+  };
+})();
+
+// Iconic Procedural Russian Transport & AI Traffic Controller
+window.GameVehicles = (function () {
+  const vehicles = [];
+  let sceneRef = null;
+  let speedMultiplier = 1.0;
+
+  function makeHeadlights(group, width, y, zFront, zRear, isHeadOnNorth) {
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6 });
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0xff1e2d });
+    const fZ = isHeadOnNorth ? zFront : zRear;
+    const rZ = isHeadOnNorth ? zRear : zFront;
+    [-width * 0.34, width * 0.34].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.22, 0.12), headMat);
+      hl.position.set(lx, y, fZ);
+      group.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.12), tailMat);
+      tl.position.set(lx, y, rZ);
+      group.add(tl);
+    });
+  }
+
+  function addCouplerAndLadder(group, yCoupler, zEnd, dirSign, heightTop, width) {
+    const metalMat = new THREE.MeshLambertMaterial({ color: 0x262b30 });
+    const gripMat = new THREE.MeshLambertMaterial({ color: 0xeab308 });
+    // SA-3 style Russian coupler (Сцепка)
+    const coupler = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.75), metalMat);
+    coupler.position.set(0, yCoupler, zEnd + dirSign * 0.38);
+    group.add(coupler);
+
+    // Rear ladder & grab rails (Лестница и поручни)
+    const ladderX = width * 0.28;
+    const ladL = new THREE.Mesh(new THREE.BoxGeometry(0.08, heightTop - yCoupler, 0.08), gripMat);
+    ladL.position.set(ladderX - 0.22, (heightTop + yCoupler) / 2, zEnd + dirSign * 0.12);
+    group.add(ladL);
+    const ladR = ladL.clone();
+    ladR.position.x = ladderX + 0.22;
+    group.add(ladR);
+    for (let ry = yCoupler + 0.4; ry < heightTop; ry += 0.45) {
+      const rung = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.06, 0.06), gripMat);
+      rung.position.set(ladderX, ry, zEnd + dirSign * 0.12);
+      group.add(rung);
+    }
+  }
+
+  function buildPantograph(group, yRoof, zPos) {
+    const pGroup = new THREE.Group();
+    pGroup.position.set(0, yRoof, zPos);
+    const pMat = new THREE.MeshLambertMaterial({ color: 0xb91c1c });
+    const leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), pMat);
+    leg1.position.set(-0.4, 0.42, 0);
+    leg1.rotation.z = -0.45;
+    pGroup.add(leg1);
+    const leg2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), pMat);
+    leg2.position.set(0.4, 0.42, 0);
+    leg2.rotation.z = 0.45;
+    pGroup.add(leg2);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.18), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+    shoe.position.set(0, 0.95, 0);
+    pGroup.add(shoe);
+
+    // Arc spark sprite/mesh
+    const spark = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.28, 0),
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc })
+    );
+    spark.position.set(0, 1.0, 0);
+    spark.visible = false;
+    pGroup.add(spark);
+    group.add(pGroup);
+    return spark;
+  }
+
+  function createED4M(trackX, zStart, dir) {
+    const root = new THREE.Group();
+    const carCount = 3;
+    const carLen = 17.5;
+    const gap = 0.9;
+    const totalLen = carCount * carLen + (carCount - 1) * gap;
+    const width = 3.25;
+    const roofY = 4.35;
+
+    const sideMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getED4MSide() });
+    const endMat = new THREE.MeshLambertMaterial({ color: 0x9aa3ad });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x717880 });
+    const bogieMat = new THREE.MeshLambertMaterial({ color: 0x202428 });
+
+    const sparks = [];
+    const roofBoxes = [];
+    const grabPoints = [];
+
+    for (let c = 0; c < carCount; c++) {
+      const cz = (c - (carCount - 1) / 2) * (carLen + gap);
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 3.2, carLen),
+        [sideMat, sideMat, roofMat, bogieMat, endMat, endMat]
+      );
+      car.position.set(0, 2.6, cz);
+      root.add(car);
+
+      // Roof walkway & HVAC pods
+      const walkway = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, carLen - 0.6), new THREE.MeshLambertMaterial({ color: 0x4b5259 }));
+      walkway.position.set(0, 4.25, cz);
+      root.add(walkway);
+
+      // Bogies
+      [-carLen * 0.34, carLen * 0.34].forEach(bz => {
+        const bog = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 2.4), bogieMat);
+        bog.position.set(0, 0.68, cz + bz);
+        root.add(bog);
+      });
+
+      if (c === 1) {
+        sparks.push(buildPantograph(root, 4.28, cz - 4));
+      }
+
+      // Couplers & ladders on front and back of consist
+      if (c === 0) {
+        addCouplerAndLadder(root, 1.05, cz - carLen / 2, -1, 4.1, width);
+        grabPoints.push({ x: 0, y: 1.9, z: cz - carLen / 2 - 0.4, label: 'Coupler / Ladder' });
+        grabPoints.push({ x: width * 0.28, y: 3.1, z: cz - carLen / 2 - 0.2, label: 'Rear Ladder' });
+      }
+      if (c === carCount - 1) {
+        addCouplerAndLadder(root, 1.05, cz + carLen / 2, 1, 4.1, width);
+        grabPoints.push({ x: 0, y: 1.9, z: cz + carLen / 2 + 0.4, label: 'Coupler / Ladder' });
+        grabPoints.push({ x: width * 0.28, y: 3.1, z: cz + carLen / 2 + 0.2, label: 'Rear Ladder' });
+      }
+      // Roof edge grab anchors on sides
+      grabPoints.push({ x: -width / 2 - 0.1, y: 3.7, z: cz, label: 'Roof Edge' });
+      grabPoints.push({ x: width / 2 + 0.1, y: 3.7, z: cz, label: 'Roof Edge' });
+
+      roofBoxes.push({ halfW: width / 2, minY: 1.2, maxY: roofY, zMin: cz - carLen / 2, zMax: cz + carLen / 2 });
+    }
+
+    makeHeadlights(root, width, 1.5, totalLen / 2 + 0.05, -totalLen / 2 - 0.05, dir > 0);
+    root.position.set(trackX, 0, zStart);
+    sceneRef.add(root);
+
+    return {
+      type: 'Электричка ЭД4М',
+      kind: 'rail',
+      mesh: root,
+      x: trackX,
+      y: 0,
+      z: zStart,
+      dir,
+      maxSpeed: 21, // ~75 km/h
+      speed: 14 * dir,
+      stationZ: 0,
+      dwellTimer: 0,
+      stoppedAtStation: false,
+      loopLimit: 245,
+      roofBoxes,
+      grabPoints,
+      sparks,
+      sparkCooldown: 1.5,
+      windForce: 0.35
+    };
+  }
+
+  function createMetroTrain(trackX, zStart, dir, modern = false) {
+    const root = new THREE.Group();
+    const carCount = 3;
+    const carLen = 16.0;
+    const gap = 0.7;
+    const totalLen = carCount * carLen + (carCount - 1) * gap;
+    const width = 2.75;
+    const baseY = -11.0;
+    const roofY = 3.55;
+
+    const sideMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getMetroSide(modern) });
+    const endMat = new THREE.MeshLambertMaterial({ color: modern ? 0x1d252e : 0x18478f });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0x5c646d });
+    const bogieMat = new THREE.MeshLambertMaterial({ color: 0x1e2124 });
+
+    const roofBoxes = [];
+    const grabPoints = [];
+
+    for (let c = 0; c < carCount; c++) {
+      const cz = (c - (carCount - 1) / 2) * (carLen + gap);
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 2.9, carLen),
+        [sideMat, sideMat, roofMat, bogieMat, endMat, endMat]
+      );
+      car.position.set(0, 2.05, cz);
+      root.add(car);
+
+      if (c === 0) {
+        addCouplerAndLadder(root, 0.85, cz - carLen / 2, -1, 3.4, width);
+        grabPoints.push({ x: 0, y: 1.6, z: cz - carLen / 2 - 0.35, label: 'Metro Coupler' });
+      }
+      if (c === carCount - 1) {
+        addCouplerAndLadder(root, 0.85, cz + carLen / 2, 1, 3.4, width);
+        grabPoints.push({ x: 0, y: 1.6, z: cz + carLen / 2 + 0.35, label: 'Metro Coupler' });
+      }
+      grabPoints.push({ x: width / 2 + 0.1, y: 3.0, z: cz, label: 'Metro Roof Rail' });
+      roofBoxes.push({ halfW: width / 2, minY: 0.7, maxY: roofY, zMin: cz - carLen / 2, zMax: cz + carLen / 2 });
+    }
+
+    makeHeadlights(root, width, 1.3, totalLen / 2 + 0.05, -totalLen / 2 - 0.05, dir > 0);
+    root.position.set(trackX, baseY, zStart);
+    sceneRef.add(root);
+
+    return {
+      type: modern ? 'Метро «Москва»' : 'Метро «Номерной»',
+      kind: 'rail',
+      mesh: root,
+      x: trackX,
+      y: baseY,
+      z: zStart,
+      dir,
+      maxSpeed: 19,
+      speed: 14 * dir,
+      stationZ: -20,
+      dwellTimer: 0,
+      stoppedAtStation: false,
+      loopLimit: 245,
+      roofBoxes,
+      grabPoints,
+      sparks: [],
+      sparkCooldown: 99,
+      windForce: 0.25
+    };
+  }
+
+  function createTram(trackX, zStart, dir) {
+    const root = new THREE.Group();
+    const carLen = 13.5;
+    const width = 2.55;
+    const roofY = 3.45;
+    const sideMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getTramSide() });
+    const endMat = new THREE.MeshLambertMaterial({ color: 0xc8232c });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0xdfd8cc });
+    const bogieMat = new THREE.MeshLambertMaterial({ color: 0x222529 });
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 2.7, carLen),
+      [sideMat, sideMat, roofMat, bogieMat, endMat, endMat]
+    );
+    body.position.set(0, 1.95, 0);
+    root.add(body);
+
+    const sparks = [buildPantograph(root, 3.35, 0)];
+    addCouplerAndLadder(root, 0.75, -carLen / 2, -1, 3.2, width);
+    addCouplerAndLadder(root, 0.75, carLen / 2, 1, 3.2, width);
+    makeHeadlights(root, width, 1.0, carLen / 2 + 0.05, -carLen / 2 - 0.05, dir > 0);
+
+    root.position.set(trackX, 0, zStart);
+    sceneRef.add(root);
+
+    return {
+      type: 'Трамвай',
+      kind: 'rail',
+      mesh: root,
+      x: trackX,
+      y: 0,
+      z: zStart,
+      dir,
+      maxSpeed: 13.5,
+      speed: 10 * dir,
+      stationZ: dir > 0 ? -80 : 48,
+      dwellTimer: 0,
+      stoppedAtStation: false,
+      loopLimit: 240,
+      roofBoxes: [{ halfW: width / 2, minY: 0.6, maxY: roofY, zMin: -carLen / 2, zMax: carLen / 2 }],
+      grabPoints: [
+        { x: 0, y: 1.4, z: -carLen / 2 - 0.35, label: 'Tram Bumper' },
+        { x: 0, y: 1.4, z: carLen / 2 + 0.35, label: 'Tram Bumper' },
+        { x: -width / 2 - 0.1, y: 2.9, z: 0, label: 'Tram Roof Rail' }
+      ],
+      sparks,
+      sparkCooldown: 2.2,
+      windForce: 0.15
+    };
+  }
+
+  function createBus(trackX, zStart, dir) {
+    const root = new THREE.Group();
+    const len = 11.8;
+    const width = 2.55;
+    const roofY = 3.25;
+    const sideMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getBusSide() });
+    const endMat = new THREE.MeshLambertMaterial({ color: 0x0d63b8 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+    const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1a1d21 });
+
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(width, 2.65, len),
+      [sideMat, sideMat, roofMat, wheelMat, endMat, endMat]
+    );
+    body.position.set(0, 1.85, 0);
+    root.add(body);
+
+    // Wheels
+    [-len * 0.32, len * 0.32].forEach(wz => {
+      [-width * 0.48, width * 0.48].forEach(wx => {
+        const w = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.3, 12), wheelMat);
+        w.rotation.z = Math.PI / 2;
+        w.position.set(wx, 0.48, wz);
+        root.add(w);
+      });
+    });
+
+    // Trolleybus/Bus rear ladder
+    addCouplerAndLadder(root, 0.7, dir > 0 ? -len / 2 : len / 2, dir > 0 ? -1 : 1, 3.1, width);
+    makeHeadlights(root, width, 0.9, len / 2 + 0.05, -len / 2 - 0.05, dir > 0);
+    root.position.set(trackX, 0, zStart);
+    sceneRef.add(root);
+
+    return {
+      type: 'Автобус ЛиАЗ',
+      kind: 'road',
+      mesh: root,
+      x: trackX,
+      y: 0,
+      z: zStart,
+      dir,
+      maxSpeed: 15,
+      speed: 12 * dir,
+      stationZ: dir > 0 ? 48 : -80,
+      dwellTimer: 0,
+      stoppedAtStation: false,
+      loopLimit: 240,
+      roofBoxes: [{ halfW: width / 2, minY: 0.5, maxY: roofY, zMin: -len / 2, zMax: len / 2 }],
+      grabPoints: [
+        { x: width * 0.28, y: 1.9, z: (dir > 0 ? -len / 2 - 0.2 : len / 2 + 0.2), label: 'Bus Rear Ladder' },
+        { x: 0, y: 2.8, z: (dir > 0 ? -len / 2 - 0.15 : len / 2 + 0.15), label: 'Bus Roof Edge' }
+      ],
+      sparks: [],
+      sparkCooldown: 99,
+      windForce: 0.2
+    };
+  }
+
+  function createSapsan(trackX, zStart, dir) {
+    const root = new THREE.Group();
+    const carCount = 3;
+    const carLen = 19.0;
+    const gap = 0.5;
+    const width = 3.15;
+    const roofY = 3.95;
+
+    const sideMat = new THREE.MeshLambertMaterial({ map: ProcTextures.getSapsanSide() });
+    const noseMat = new THREE.MeshLambertMaterial({ color: 0xf2f5f7 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0xd8dee6 });
+    const bogieMat = new THREE.MeshLambertMaterial({ color: 0x22262b });
+
+    const roofBoxes = [];
+    const grabPoints = [];
+
+    for (let c = 0; c < carCount; c++) {
+      const cz = (c - (carCount - 1) / 2) * (carLen + gap);
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 2.95, carLen),
+        [sideMat, sideMat, roofMat, bogieMat, noseMat, noseMat]
+      );
+      car.position.set(0, 2.4, cz);
+      root.add(car);
+
+      // Aerodynamic sloped nose cones on both ends
+      if (c === 0 || c === carCount - 1) {
+        const sign = c === 0 ? -1 : 1;
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(1.75, 4.4, 4), noseMat);
+        nose.rotation.y = Math.PI / 4;
+        nose.rotation.x = sign * Math.PI / 2;
+        nose.scale.set(1.0, 1.0, 0.72);
+        nose.position.set(0, 1.95, cz + sign * (carLen / 2 + 2.1));
+        root.add(nose);
+        grabPoints.push({ x: 0, y: 2.1, z: cz + sign * (carLen / 2 + 1.0), label: 'Sapsan Nose Rail' });
+      }
+      grabPoints.push({ x: -width / 2 - 0.1, y: 3.4, z: cz, label: 'Sapsan Roof Edge' });
+      roofBoxes.push({ halfW: width / 2, minY: 1.0, maxY: roofY, zMin: cz - carLen / 2, zMax: cz + carLen / 2 });
+    }
+
+    const totalLen = carCount * carLen + (carCount - 1) * gap + 4;
+    makeHeadlights(root, width, 1.4, totalLen / 2, -totalLen / 2, dir > 0);
+    root.position.set(trackX, 0, zStart);
+    sceneRef.add(root);
+
+    return {
+      type: 'Сапсан Экспресс',
+      kind: 'rail',
+      mesh: root,
+      x: trackX,
+      y: 0,
+      z: zStart,
+      dir,
+      maxSpeed: 52, // ~187 km/h!
+      speed: 48 * dir,
+      stationZ: null, // Express never stops!
+      dwellTimer: 0,
+      stoppedAtStation: false,
+      loopLimit: 255,
+      roofBoxes,
+      grabPoints,
+      sparks: [],
+      sparkCooldown: 99,
+      windForce: 1.85 // Strong wind pushback!
+    };
+  }
+
+  function spawnVehicleNear(kind, playerPos) {
+    const zSpawn = Math.max(-200, Math.min(200, playerPos.z - 55));
+    let v = null;
+    if (kind === 'ed4m') v = createED4M(10.5, zSpawn, 1);
+    else if (kind === 'metro') v = createMetroTrain(-15.5, zSpawn, 1, true);
+    else if (kind === 'tram') v = createTram(-25.5, zSpawn, 1);
+    else if (kind === 'bus') v = createBus(-30.0, zSpawn, 1);
+    else if (kind === 'sapsan') v = createSapsan(54.0, zSpawn - 40, 1);
+    if (v) {
+      vehicles.push(v);
+      // Cap total dynamic vehicles to keep 60 FPS smooth
+      if (vehicles.length > 14) {
+        const old = vehicles.shift();
+        sceneRef.remove(old.mesh);
+      }
+    }
+    return v;
+  }
+
+  function init(scene) {
+    sceneRef = scene;
+    // Populate realistic Russian transport traffic across all corridors
+    vehicles.push(createED4M(10.5, -140, 1));
+    vehicles.push(createED4M(16.5, 110, -1));
+    vehicles.push(createMetroTrain(-15.5, -120, 1, false));
+    vehicles.push(createMetroTrain(-21.5, 95, -1, true));
+    vehicles.push(createTram(-25.5, -150, 1));
+    vehicles.push(createTram(-20.5, 120, -1));
+    vehicles.push(createBus(-30.0, -40, 1));
+    vehicles.push(createBus(-16.0, 140, -1));
+    vehicles.push(createSapsan(54.0, -210, 1));
+    vehicles.push(createSapsan(62.0, 210, -1));
+  }
+
+  function setSpeedMultiplier(mult) {
+    speedMultiplier = mult;
+  }
+
+  function update(dt) {
+    for (let i = 0; i < vehicles.length; i++) {
+      const v = vehicles[i];
+      const targetMax = v.maxSpeed * speedMultiplier;
+
+      if (speedMultiplier <= 0.01) {
+        v.speed *= Math.max(0, 1 - dt * 5);
+      } else if (v.stationZ !== null) {
+        const distToStation = (v.stationZ - v.z) * v.dir;
+        if (v.dwellTimer > 0) {
+          v.dwellTimer -= dt;
+          v.speed = 0;
+        } else if (!v.stoppedAtStation && distToStation > 0 && distToStation < 34) {
+          // Smooth braking into station
+          const desired = Math.max(0.8, (distToStation / 34) * targetMax);
+          v.speed += (desired * v.dir - v.speed) * Math.min(1, dt * 3.5);
+          if (distToStation < 1.2) {
+            v.speed = 0;
+            v.dwellTimer = 4.5; // Station stop dwell
+            v.stoppedAtStation = true;
+          }
+        } else {
+          // Smooth acceleration out of station
+          v.speed += (targetMax * v.dir - v.speed) * Math.min(1, dt * 1.4);
+          if (Math.abs(v.z - v.stationZ) > 55) v.stoppedAtStation = false;
+        }
+      } else {
+        // Express train (Сапсан)
+        v.speed += (targetMax * v.dir - v.speed) * Math.min(1, dt * 2.0);
+      }
+
+      v.z += v.speed * dt;
+      if (v.z > v.loopLimit && v.dir > 0) {
+        v.z = -v.loopLimit;
+        v.stoppedAtStation = false;
+      } else if (v.z < -v.loopLimit && v.dir < 0) {
+        v.z = v.loopLimit;
+        v.stoppedAtStation = false;
+      }
+
+      v.mesh.position.z = v.z;
+
+      // Pantograph electric arc sparks
+      if (v.sparks.length > 0 && Math.abs(v.speed) > 2) {
+        v.sparkCooldown -= dt;
+        if (v.sparkCooldown <= 0) {
+          v.sparkCooldown = 1.8 + Math.random() * 4.5;
+          v.sparks.forEach(s => { s.visible = true; s.rotation.y = Math.random() * 3; });
+          v._sparkFlash = 0.09;
+          if (window.SoundEngine) SoundEngine.playSpark();
+        } else if (v._sparkFlash > 0) {
+          v._sparkFlash -= dt;
+          if (v._sparkFlash <= 0) v.sparks.forEach(s => { s.visible = false; });
+        }
+      }
+    }
+  }
+
+  return {
+    init,
+    update,
+    spawnVehicleNear,
+    setSpeedMultiplier,
+    vehicles
+  };
+})();
+
+// First-Person Parkour & Transport Surfing Player Controller + 3D Hands + GoPro Action-Cam
+window.GamePlayer = (function () {
+  const pos = new THREE.Vector3(4.5, 1.3, 12);
+  const vel = new THREE.Vector3(0, 0, 0);
+  let yaw = -0.4;
+  let pitch = -0.05;
+
+  let isGrounded = true;
+  let isCrouching = false;
+  let slideTimer = 0;
+  let standingVehicle = null;
+  let currentSurface = 'concrete';
+  let grabbed = null; // { vehicle, localOffset, label }
+  let nearGrab = null;
+
+  let gripStamina = 100;
+  let infiniteStamina = false;
+  let goproMode = false;
+
+  // View-space 3D animated hands/gloves
+  let handsGroup = null;
+  let leftArm = null;
+  let rightArm = null;
+  let bobPhase = 0;
+  let landTilt = 0;
+  let crouchBlend = 0;
+  let grabBlend = 0;
+  let wireHitCooldown = 0;
+
+  // Input state
+  const input = {
+    moveX: 0,
+    moveY: 0,
+    sprint: false
+  };
+
+  function buildFirstPersonHands(camera) {
+    handsGroup = new THREE.Group();
+    const sleeveMat = new THREE.MeshLambertMaterial({ color: 0x1e252d });
+    const gloveMat = new THREE.MeshLambertMaterial({ color: 0x14171a });
+    const accentMat = new THREE.MeshLambertMaterial({ color: 0xe63946 });
+
+    function makeArm(sideSign) {
+      const arm = new THREE.Group();
+      const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.42), sleeveMat);
+      forearm.position.set(0, -0.02, 0.14);
+      arm.add(forearm);
+
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.18), gloveMat);
+      palm.position.set(0, -0.01, -0.14);
+      arm.add(palm);
+
+      const knuckle = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.025, 0.06), accentMat);
+      knuckle.position.set(0, 0.03, -0.16);
+      arm.add(knuckle);
+
+      // Fingers curl
+      const fingers = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.05, 0.10), gloveMat);
+      fingers.position.set(0, -0.03, -0.24);
+      fingers.rotation.x = 0.45;
+      arm.add(fingers);
+
+      arm.position.set(sideSign * 0.30, -0.27, -0.38);
+      return arm;
+    }
+
+    leftArm = makeArm(-1);
+    rightArm = makeArm(1);
+    handsGroup.add(leftArm);
+    handsGroup.add(rightArm);
+    camera.add(handsGroup);
+  }
+
+  function init(camera) {
+    buildFirstPersonHands(camera);
+  }
+
+  function teleport(loc) {
+    grabbed = null;
+    standingVehicle = null;
+    pos.set(loc.x, loc.y, loc.z);
+    vel.set(0, 0, 0);
+    yaw = loc.yaw || 0;
+    pitch = -0.04;
+    isGrounded = false;
+  }
+
+  function rotateLook(dx, dy) {
+    yaw -= dx;
+    pitch = Math.max(-1.42, Math.min(1.42, pitch - dy));
+  }
+
+  function triggerJump() {
+    if (grabbed) {
+      // Jump cleanly off grabbed coupler/ladder with vehicle velocity
+      const vSpeed = grabbed.vehicle.speed;
+      grabbed = null;
+      vel.y = 8.4;
+      vel.z += vSpeed;
+      isGrounded = false;
+      if (window.SoundEngine) SoundEngine.playJump(false, 'metal');
+      return;
+    }
+
+    if (isGrounded) {
+      const carryZ = standingVehicle ? standingVehicle.speed : 0;
+      vel.y = isCrouching ? 7.2 : 8.5;
+      vel.z += carryZ;
+      standingVehicle = null;
+      isGrounded = false;
+      if (window.SoundEngine) SoundEngine.playJump(false, currentSurface);
+      return;
+    }
+
+    // Mid-air Mantle assist if near a roof or platform edge
+    const mantleY = findMantleHeight();
+    if (mantleY !== null) {
+      vel.y = 7.4;
+      pos.y = Math.max(pos.y, mantleY - 0.35);
+      if (window.SoundEngine) SoundEngine.playGrab(false);
+    }
+  }
+
+  function findMantleHeight() {
+    const r = 0.65;
+    for (let i = 0; i < GameWorld.colliders.length; i++) {
+      const c = GameWorld.colliders[i];
+      if (pos.x + r > c.minX && pos.x - r < c.maxX && pos.z + r > c.minZ && pos.z - r < c.maxZ) {
+        if (c.maxY > pos.y + 0.1 && c.maxY <= pos.y + 1.65) {
+          return c.maxY;
+        }
+      }
+    }
+    for (let i = 0; i < GameVehicles.vehicles.length; i++) {
+      const v = GameVehicles.vehicles[i];
+      for (let j = 0; j < v.roofBoxes.length; j++) {
+        const rb = v.roofBoxes[j];
+        const topY = v.y + rb.maxY;
+        if (Math.abs(pos.x - v.x) < rb.halfW + 0.7 && pos.z > v.z + rb.zMin - 0.7 && pos.z < v.z + rb.zMax + 0.7) {
+          if (topY > pos.y + 0.1 && topY <= pos.y + 1.9) {
+            return topY;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function toggleGrab() {
+    if (grabbed) {
+      const vSpeed = grabbed.vehicle.speed;
+      grabbed = null;
+      vel.z += vSpeed * 0.85;
+      vel.y = 3.2;
+      if (window.SoundEngine) SoundEngine.playGrab(true);
+      if (window.AndroidBridge) AndroidBridge.vibrate(15);
+      return true;
+    }
+    if (nearGrab && (infiniteStamina || gripStamina > 8)) {
+      grabbed = {
+        vehicle: nearGrab.vehicle,
+        localOffset: nearGrab.localOffset,
+        label: nearGrab.label
+      };
+      vel.set(0, 0, 0);
+      standingVehicle = null;
+      isGrounded = false;
+      if (window.SoundEngine) SoundEngine.playGrab(false);
+      if (window.AndroidBridge) AndroidBridge.vibrate(28);
+      return true;
+    }
+    return false;
+  }
+
+  function setCrouch(active) {
+    isCrouching = !!active;
+    if (isCrouching && isGrounded && Math.hypot(vel.x, vel.z) > 4.5) {
+      slideTimer = 0.45;
+    }
+  }
+
+  function toggleCrouch() {
+    setCrouch(!isCrouching);
+    return isCrouching;
+  }
+
+  function findNearestGrab() {
+    let best = null;
+    let bestDist = 3.2;
+    const chestY = pos.y + 1.05;
+    for (let i = 0; i < GameVehicles.vehicles.length; i++) {
+      const v = GameVehicles.vehicles[i];
+      for (let j = 0; j < v.grabPoints.length; j++) {
+        const gp = v.grabPoints[j];
+        const wx = v.x + gp.x;
+        const wy = v.y + gp.y;
+        const wz = v.z + gp.z;
+        const d = Math.hypot(wx - pos.x, wy - chestY, wz - pos.z);
+        if (d < bestDist) {
+          bestDist = d;
+          best = {
+            vehicle: v,
+            localOffset: new THREE.Vector3(gp.x, gp.y - 1.05, gp.z),
+            label: gp.label,
+            dist: d
+          };
+        }
+      }
+    }
+    nearGrab = best;
+  }
+
+  function resolveCollisions(prevY) {
+    const r = 0.36;
+    const playerHeight = isCrouching ? 0.95 : 1.75;
+    let groundedNow = false;
+    let floorY = -999;
+    let floorSurface = 'concrete';
+    let onVeh = null;
+
+    // 1. Check Ramps (Escalators & Overpass Stairs)
+    for (let i = 0; i < GameWorld.ramps.length; i++) {
+      const rm = GameWorld.ramps[i];
+      if (pos.x >= rm.minX && pos.x <= rm.maxX && pos.z >= rm.z1 && pos.z <= rm.z2) {
+        const t = (pos.z - rm.z1) / (rm.z2 - rm.z1);
+        const ry = rm.y1 + t * (rm.y2 - rm.y1);
+        if (pos.y <= ry + 0.55 && prevY >= ry - 0.85 && vel.y <= 1.5) {
+          if (ry > floorY) {
+            floorY = ry;
+            floorSurface = rm.surface;
+          }
+        }
+      }
+    }
+
+    // 2. Check World Boxes (Platforms, Buildings, Bridges, Garages, Metro Hall)
+    for (let i = 0; i < GameWorld.colliders.length; i++) {
+      const c = GameWorld.colliders[i];
+      if (pos.x + r > c.minX && pos.x - r < c.maxX && pos.z + r > c.minZ && pos.z - r < c.maxZ) {
+        // Landing on top surface
+        if (prevY >= c.maxY - 0.45 && pos.y <= c.maxY + 0.1 && vel.y <= 0.5) {
+          if (c.maxY > floorY) {
+            floorY = c.maxY;
+            floorSurface = c.surface;
+          }
+        } else if (pos.y < c.maxY - 0.35 && pos.y + playerHeight > c.minY + 0.1) {
+          // Horizontal push-out (wall collision)
+          const dx1 = (c.maxX + r) - pos.x;
+          const dx2 = pos.x - (c.minX - r);
+          const dz1 = (c.maxZ + r) - pos.z;
+          const dz2 = pos.z - (c.minZ - r);
+          const minPen = Math.min(dx1, dx2, dz1, dz2);
+          if (minPen === dx1) { pos.x = c.maxX + r; vel.x = Math.max(0, vel.x); }
+          else if (minPen === dx2) { pos.x = c.minX - r; vel.x = Math.min(0, vel.x); }
+          else if (minPen === dz1) { pos.z = c.maxZ + r; vel.z = Math.max(0, vel.z); }
+          else { pos.z = c.minZ - r; vel.z = Math.min(0, vel.z); }
+        }
+      }
+    }
+
+    // 3. Check Vehicle Roofs & Car Bodies (with Momentum Inheritance!)
+    for (let i = 0; i < GameVehicles.vehicles.length; i++) {
+      const v = GameVehicles.vehicles[i];
+      for (let j = 0; j < v.roofBoxes.length; j++) {
+        const rb = v.roofBoxes[j];
+        const minX = v.x - rb.halfW;
+        const maxX = v.x + rb.halfW;
+        const minY = v.y + rb.minY;
+        const maxY = v.y + rb.maxY;
+        const minZ = v.z + rb.zMin;
+        const maxZ = v.z + rb.zMax;
+
+        if (pos.x + r > minX && pos.x - r < maxX && pos.z + r > minZ && pos.z - r < maxZ) {
+          if (prevY >= maxY - 0.55 && pos.y <= maxY + 0.15 && vel.y <= 0.5) {
+            if (maxY > floorY) {
+              floorY = maxY;
+              floorSurface = 'metal';
+              onVeh = v;
+            }
+          } else if (pos.y < maxY - 0.4 && pos.y + playerHeight > minY) {
+            const dx1 = (maxX + r) - pos.x;
+            const dx2 = pos.x - (minX - r);
+            if (dx1 < dx2) { pos.x = maxX + r; } else { pos.x = minX - r; }
+          }
+        }
+      }
+    }
+
+    if (floorY > -900) {
+      if (!isGrounded && vel.y < -5.5) {
+        landTilt = Math.min(0.18, Math.abs(vel.y) * 0.012);
+        if (window.SoundEngine) SoundEngine.playJump(true, floorSurface);
+        if (window.AndroidBridge && Math.abs(vel.y) > 9) AndroidBridge.vibrate(22);
+      }
+      pos.y = floorY;
+      vel.y = 0;
+      groundedNow = true;
+      currentSurface = floorSurface;
+      standingVehicle = onVeh;
+    } else {
+      standingVehicle = null;
+    }
+
+    isGrounded = groundedNow;
+
+    // World safety floor
+    if (pos.y < -16) {
+      teleport(GameWorld.teleports.station);
+    }
+    pos.x = Math.max(-110, Math.min(72, pos.x));
+    pos.z = Math.max(-248, Math.min(248, pos.z));
+  }
+
+  function update(dt, camera) {
+    if (wireHitCooldown > 0) wireHitCooldown -= dt;
+    findNearestGrab();
+
+    // Update Grip Stamina
+    if (grabbed) {
+      const drain = infiniteStamina ? 0 : (3.5 + Math.abs(grabbed.vehicle.speed) * 0.35);
+      gripStamina = Math.max(0, gripStamina - drain * dt);
+      if (gripStamina <= 0 && !infiniteStamina) {
+        toggleGrab();
+      }
+    } else {
+      gripStamina = Math.min(100, gripStamina + 22 * dt);
+    }
+
+    if (grabbed) {
+      // Lock player cleanly to grabbed vehicle anchor
+      const v = grabbed.vehicle;
+      pos.set(
+        v.x + grabbed.localOffset.x,
+        v.y + grabbed.localOffset.y,
+        v.z + grabbed.localOffset.z
+      );
+      vel.set(0, 0, 0);
+      standingVehicle = v;
+      isGrounded = false;
+    } else {
+      // 1. Apply momentum inheritance BEFORE movement
+      if (standingVehicle) {
+        pos.z += standingVehicle.speed * dt;
+        // High-speed aerodynamic wind pushback on Sapsan or express trains!
+        if (standingVehicle.windForce > 0.5 && Math.abs(standingVehicle.speed) > 20) {
+          const push = -Math.sign(standingVehicle.speed) * standingVehicle.windForce * (isCrouching ? 0.25 : 1.0);
+          pos.z += push * dt;
+        }
+      }
+
+      // 2. Player directional movement
+      const mag = Math.hypot(input.moveX, input.moveY);
+      const isSprinting = (mag > 0.72 || input.sprint) && !isCrouching;
+      let moveSpeed = isCrouching ? 4.2 : (isSprinting ? 10.6 : 6.2);
+      if (slideTimer > 0) {
+        slideTimer -= dt;
+        moveSpeed = 11.4;
+      }
+
+      const sinY = Math.sin(yaw);
+      const cosY = Math.cos(yaw);
+      // Forward = (-sinY, -cosY), Right = (cosY, -sinY)
+      const wishX = (-sinY * input.moveY + cosY * input.moveX) * moveSpeed;
+      const wishZ = (-cosY * input.moveY - sinY * input.moveX) * moveSpeed;
+
+      if (isGrounded) {
+        vel.x = wishX;
+        vel.z = wishZ;
+      } else {
+        // Preserve horizontal inertia while allowing air control
+        vel.x += (wishX - vel.x) * Math.min(1, dt * 3.2);
+        vel.z += (wishZ - vel.z) * Math.min(1, dt * 1.4);
+      }
+
+      // Gravity
+      vel.y -= 21.5 * dt;
+
+      const prevY = pos.y;
+      pos.x += vel.x * dt;
+      pos.y += vel.y * dt;
+      pos.z += vel.z * dt;
+
+      resolveCollisions(prevY);
+
+      // 3. Check Overhead Wires / Catenary Gantries hazard when surfing roofs!
+      if (standingVehicle && !isCrouching && wireHitCooldown <= 0) {
+        const headY = pos.y + 1.65;
+        for (let i = 0; i < GameWorld.gantries.length; i++) {
+          const g = GameWorld.gantries[i];
+          if (pos.x >= g.minX && pos.x <= g.maxX && Math.abs(pos.z - g.z) < 0.75) {
+            if (headY >= g.yBottom && pos.y <= g.yTop) {
+              wireHitCooldown = 1.2;
+              vel.y = 3.2;
+              vel.z = -standingVehicle.dir * 5.0;
+              standingVehicle = null;
+              isGrounded = false;
+              landTilt = 0.22;
+              if (window.SoundEngine) SoundEngine.playSpark();
+              if (window.AndroidBridge) AndroidBridge.vibrate(65);
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // Camera FOV & GoPro Action-Cam Effects
+    const targetFov = goproMode ? 110 : 75;
+    if (Math.abs(camera.fov - targetFov) > 0.1) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+      camera.updateProjectionMatrix();
+    }
+
+    crouchBlend += ((isCrouching ? 1 : 0) - crouchBlend) * Math.min(1, dt * 12);
+    grabBlend += ((grabbed ? 1 : 0) - grabBlend) * Math.min(1, dt * 12);
+    landTilt *= Math.max(0, 1 - dt * 8);
+
+    const walkSpeed = Math.hypot(vel.x, vel.z);
+    const activeVehSpeed = standingVehicle ? Math.abs(standingVehicle.speed) : (grabbed ? Math.abs(grabbed.vehicle.speed) : 0);
+    const totalSpeed = Math.hypot(walkSpeed, activeVehSpeed);
+
+    if (isGrounded && walkSpeed > 0.8) {
+      bobPhase += dt * (walkSpeed * 1.35);
+    }
+
+    const bobAmp = goproMode ? 0.065 : 0.032;
+    const bobY = (isGrounded && walkSpeed > 0.8) ? Math.sin(bobPhase * 2) * bobAmp : 0;
+    const bobX = (isGrounded && walkSpeed > 0.8) ? Math.cos(bobPhase) * bobAmp * 0.6 : 0;
+
+    // High-speed wind shake in GoPro mode
+    const shakeAmp = (goproMode ? 0.012 : 0.004) * Math.min(1, activeVehSpeed / 25);
+    const shakeX = (Math.random() - 0.5) * shakeAmp;
+    const shakeY = (Math.random() - 0.5) * shakeAmp;
+
+    const eyeHeight = 1.65 - crouchBlend * 0.78;
+    camera.position.set(pos.x + bobX + shakeX, pos.y + eyeHeight + bobY + shakeY, pos.z);
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch - landTilt * 0.7;
+    camera.rotation.z = (-input.moveX * (goproMode ? 0.045 : 0.015)) + landTilt * (Math.sin(bobPhase) >= 0 ? 0.5 : -0.5);
+
+    // Animate 3D First-Person Hands/Gloves
+    if (handsGroup) {
+      const pump = (isGrounded && walkSpeed > 0.8) ? Math.sin(bobPhase) * Math.min(0.14, walkSpeed * 0.014) : 0;
+      const idle = Math.sin(performance.now() * 0.0025) * 0.008;
+
+      // Reach forward on grab, pump on sprint, tuck on crouch
+      leftArm.position.set(
+        -0.28 + grabBlend * 0.12,
+        -0.26 + idle + pump * 0.6 + grabBlend * 0.16 - crouchBlend * 0.05,
+        -0.38 - pump - grabBlend * 0.18
+      );
+      leftArm.rotation.x = grabBlend * 0.55 - pump * 1.4;
+
+      rightArm.position.set(
+        0.28 - grabBlend * 0.12,
+        -0.26 + idle - pump * 0.6 + grabBlend * 0.16 - crouchBlend * 0.05,
+        -0.38 + pump - grabBlend * 0.18
+      );
+      rightArm.rotation.x = grabBlend * 0.55 + pump * 1.4;
+    }
+
+    // Update synthesized audio engine
+    let nearestDist = 999;
+    let nearestSpeed = 0;
+    let nearestIsRail = true;
+    for (let i = 0; i < GameVehicles.vehicles.length; i++) {
+      const v = GameVehicles.vehicles[i];
+      const d = Math.hypot(v.x - pos.x, v.y - pos.y, v.z - pos.z);
+      if (d < nearestDist) {
+        nearestDist = d;
+        nearestSpeed = v.speed;
+        nearestIsRail = v.kind === 'rail';
+      }
+    }
+    if (window.SoundEngine) {
+      SoundEngine.update(
+        dt,
+        totalSpeed,
+        nearestSpeed,
+        nearestDist,
+        nearestIsRail,
+        isGrounded && walkSpeed > 1.0 && !grabbed,
+        currentSurface
+      );
+    }
+
+    return {
+      kmh: Math.round(totalSpeed * 3.6),
+      vehicleName: grabbed ? grabbed.vehicle.type : (standingVehicle ? standingVehicle.type : null),
+      isGrabbed: !!grabbed,
+      nearGrabLabel: nearGrab ? nearGrab.label : null,
+      gripStamina,
+      isCrouching,
+      goproMode
+    };
+  }
+
+  return {
+    init,
+    update,
+    teleport,
+    rotateLook,
+    triggerJump,
+    toggleGrab,
+    setCrouch,
+    toggleCrouch,
+    setMove: (mx, my, sprint) => { input.moveX = mx; input.moveY = my; input.sprint = !!sprint; },
+    setGoPro: (v) => { goproMode = !!v; },
+    getGoPro: () => goproMode,
+    setInfiniteStamina: (v) => { infiniteStamina = !!v; },
+    getInfiniteStamina: () => infiniteStamina,
+    pos
+  };
+})();
+
+// Tactical HUD, Mobile Touch Controls, Sandbox Menu, Safety Disclaimer & APK Build Kit Exporter
+window.GameUI = (function () {
+  let activeStickTouchId = null;
+  let stickOrigin = { x: 0, y: 0 };
+  let activeLookTouchId = null;
+  let lastLookPos = { x: 0, y: 0 };
+  let menuOpen = false;
+  let started = false;
+
+  const el = {};
+
+  function bindElements() {
+    [
+      'startOverlay', 'btnEnterSandbox', 'hud', 'goproOverlay',
+      'stickZone', 'stickBase', 'stickKnob', 'lookZone',
+      'btnJump', 'btnGrab', 'btnCrouch', 'btnGopro', 'btnMenu', 'btnSound',
+      'pauseMenu', 'btnResume', 'btnExportApk', 'exportStatus',
+      'speedSlider', 'speedVal', 'toggleInfStamina',
+      'telemetrySpeed', 'telemetryVehicle', 'staminaFill', 'grabHint', 'wireWarn'
+    ].forEach(id => { el[id] = document.getElementById(id); });
+  }
+
+  function setupTouchControls() {
+    const maxR = 46;
+
+    el.stickZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (activeStickTouchId !== null) return;
+      const t = e.changedTouches[0];
+      activeStickTouchId = t.identifier;
+      const rect = el.stickBase.getBoundingClientRect();
+      stickOrigin = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      updateStick(t.clientX, t.clientY, maxR);
+    }, { passive: false });
+
+    el.stickZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === activeStickTouchId) {
+          updateStick(t.clientX, t.clientY, maxR);
+        }
+      }
+    }, { passive: false });
+
+    const endStick = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === activeStickTouchId) {
+          activeStickTouchId = null;
+          el.stickKnob.style.transform = 'translate(0px, 0px)';
+          GamePlayer.setMove(0, 0, false);
+        }
+      }
+    };
+    el.stickZone.addEventListener('touchend', endStick);
+    el.stickZone.addEventListener('touchcancel', endStick);
+
+    function updateStick(cx, cy, r) {
+      let dx = cx - stickOrigin.x;
+      let dy = cy - stickOrigin.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > r) {
+        dx = (dx / dist) * r;
+        dy = (dy / dist) * r;
+      }
+      el.stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      const nx = dx / r;
+      const ny = -dy / r; // up on stick = +forward
+      GamePlayer.setMove(nx, ny, dist > r * 0.78);
+    }
+
+    // Right screen drag for smooth 360 FPS Look
+    el.lookZone.addEventListener('touchstart', (e) => {
+      if (activeLookTouchId !== null) return;
+      const t = e.changedTouches[0];
+      activeLookTouchId = t.identifier;
+      lastLookPos = { x: t.clientX, y: t.clientY };
+    }, { passive: true });
+
+    el.lookZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === activeLookTouchId) {
+          const dx = t.clientX - lastLookPos.x;
+          const dy = t.clientY - lastLookPos.y;
+          lastLookPos = { x: t.clientX, y: t.clientY };
+          GamePlayer.rotateLook(dx * 0.0046, dy * 0.0042);
+        }
+      }
+    }, { passive: false });
+
+    const endLook = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === activeLookTouchId) activeLookTouchId = null;
+      }
+    };
+    el.lookZone.addEventListener('touchend', endLook);
+    el.lookZone.addEventListener('touchcancel', endLook);
+
+    // Mouse drag fallback for desktop/emulator mouse testing
+    let mouseDown = false;
+    el.lookZone.addEventListener('mousedown', (e) => {
+      mouseDown = true;
+      lastLookPos = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!mouseDown || menuOpen || !started) return;
+      const dx = e.clientX - lastLookPos.x;
+      const dy = e.clientY - lastLookPos.y;
+      lastLookPos = { x: e.clientX, y: e.clientY };
+      GamePlayer.rotateLook(dx * 0.004, dy * 0.0038);
+    });
+    window.addEventListener('mouseup', () => { mouseDown = false; });
+
+    // Action Buttons
+    const bindBtn = (btn, fn) => {
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); fn(); }, { passive: false });
+      btn.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    };
+
+    bindBtn(el.btnJump, () => GamePlayer.triggerJump());
+    bindBtn(el.btnGrab, () => GamePlayer.toggleGrab());
+    bindBtn(el.btnCrouch, () => {
+      const c = GamePlayer.toggleCrouch();
+      el.btnCrouch.classList.toggle('active', c);
+    });
+    bindBtn(el.btnGopro, () => {
+      const next = !GamePlayer.getGoPro();
+      GamePlayer.setGoPro(next);
+      el.btnGopro.classList.toggle('active', next);
+      el.goproOverlay.classList.toggle('visible', next);
+    });
+    bindBtn(el.btnSound, () => {
+      SoundEngine.init();
+      const next = !SoundEngine.isEnabled();
+      SoundEngine.setEnabled(next);
+      el.btnSound.textContent = next ? '🔊' : '🔇';
+    });
+    bindBtn(el.btnMenu, () => setMenuOpen(true));
+    bindBtn(el.btnResume, () => setMenuOpen(false));
+
+    // Keyboard shortcuts (optional desktop/emulator hardware keyboard support)
+    const keys = {};
+    const updateKeys = () => {
+      const mx = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+      const my = (keys['KeyW'] ? 1 : 0) - (keys['KeyS'] ? 1 : 0);
+      GamePlayer.setMove(mx, my, !!keys['ShiftLeft']);
+    };
+    window.addEventListener('keydown', (e) => {
+      if (!started) return;
+      keys[e.code] = true;
+      updateKeys();
+      if (e.code === 'Space') GamePlayer.triggerJump();
+      if (e.code === 'KeyE') GamePlayer.toggleGrab();
+      if (e.code === 'KeyC') {
+        const c = GamePlayer.toggleCrouch();
+        el.btnCrouch.classList.toggle('active', c);
+      }
+      if (e.code === 'KeyG') el.btnGopro.click();
+      if (e.code === 'Escape') setMenuOpen(!menuOpen);
+    });
+    window.addEventListener('keyup', (e) => {
+      keys[e.code] = false;
+      updateKeys();
+    });
+  }
+
+  function setupSandboxMenu() {
+    // Teleports
+    document.querySelectorAll('[data-tp]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-tp');
+        if (GameWorld.teleports[key]) {
+          GamePlayer.teleport(GameWorld.teleports[key]);
+          setMenuOpen(false);
+        }
+      });
+    });
+
+    // Vehicle Spawner
+    document.querySelectorAll('[data-spawn]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const kind = btn.getAttribute('data-spawn');
+        GameVehicles.spawnVehicleNear(kind, GamePlayer.pos);
+        setMenuOpen(false);
+      });
+    });
+
+    // Traffic Speed Slider
+    el.speedSlider.addEventListener('input', () => {
+      const val = parseFloat(el.speedSlider.value);
+      GameVehicles.setSpeedMultiplier(val);
+      el.speedVal.textContent = val === 0 ? 'PAUSED' : `${val.toFixed(1)}x`;
+    });
+
+    // Time of Day
+    document.querySelectorAll('[data-tod]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-tod]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        GameWorld.setTimeOfDay(btn.getAttribute('data-tod'));
+      });
+    });
+
+    // Weather
+    document.querySelectorAll('[data-weather]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-weather]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        GameWorld.setWeather(btn.getAttribute('data-weather'));
+      });
+    });
+
+    // Infinite Grip Stamina
+    el.toggleInfStamina.addEventListener('change', () => {
+      GamePlayer.setInfiniteStamina(el.toggleInfStamina.checked);
+    });
+
+    // Download APK Build Kit via JSZip
+    el.btnExportApk.addEventListener('click', exportApkBuildKit);
+  }
+
+  async function fetchTextAsset(relPath) {
+    const resp = await fetch(relPath);
+    return await resp.text();
+  }
+
+  async function exportApkBuildKit() {
+    if (typeof JSZip === 'undefined') {
+      el.exportStatus.textContent = 'JSZip library unavailable.';
+      return;
+    }
+    el.btnExportApk.disabled = true;
+    el.exportStatus.textContent = 'Bundling game & Capacitor Android build kit...';
+
+    try {
+      const zip = new JSZip();
+
+      // 1. package.json for Capacitor cloud build
+      zip.file('package.json', JSON.stringify({
+        name: 'railsurf-3d',
+        version: '1.0.0',
+        description: '3D Russian Urban & Railway Parkour & Transport Surfing Sandbox',
+        scripts: {
+          build: 'echo "Static web game ready in www/"'
+        },
+        dependencies: {
+          '@capacitor/android': '^6.1.2',
+          '@capacitor/core': '^6.1.2'
+        },
+        devDependencies: {
+          '@capacitor/cli': '^6.1.2'
+        }
+      }, null, 2));
+
+      // 2. capacitor.config.json
+      zip.file('capacitor.config.json', JSON.stringify({
+        appId: 'com.sandbox.railsurf3d',
+        appName: 'RailSurf 3D',
+        webDir: 'www',
+        server: {
+          androidScheme: 'https'
+        },
+        android: {
+          allowMixedContent: true
+        }
+      }, null, 2));
+
+      // 3. GitHub Actions Workflow for automated APK compilation in the cloud
+      zip.file('.github/workflows/android-apk.yml', `name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Install Capacitor & Generate Android Project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RailSurf3D-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+`);
+
+      zip.file('README.md', `# RailSurf 3D - APK Build Kit
+
+1. Push this folder to a GitHub repository.
+2. Open the **Actions** tab on GitHub and run **Build Android APK** (or push to \`main\`).
+3. Download the compiled \`RailSurf3D-debug-apk\` artifact from the completed workflow run!
+`);
+
+      // 4. Bundle complete self-contained web game files under www/
+      const files = [
+        'index.html',
+        'vendor/three.min.js',
+        'vendor/jszip.min.js',
+        'js/textures.js',
+        'js/audio.js',
+        'js/world.js',
+        'js/vehicles.js',
+        'js/player.js',
+        'js/ui.js',
+        'js/main.js'
+      ];
+
+      const testResp = await fetch("js/textures.js").catch(() => null);
+      if (testResp && testResp.ok) {
+        for (const f of files) {
+          const content = await fetchTextAsset(f);
+          zip.file(`www/${f}`, content);
+        }
+      } else {
+        zip.file("www/index.html", "<!DOCTYPE html>\n" + document.documentElement.outerHTML);
+      }
+
+      const base64 = await zip.generateAsync({ type: 'base64', compression: 'DEFLATE' });
+      const filename = 'RailSurf3D-APK-Build-Kit.zip';
+
+      if (window.AndroidBridge && window.AndroidBridge.exportZip) {
+        window.AndroidBridge.exportZip(base64, filename);
+        el.exportStatus.textContent = 'Build Kit ready! Choose save location.';
+      } else {
+        const link = document.createElement('a');
+        link.href = 'data:application/zip;base64,' + base64;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        el.exportStatus.textContent = 'Downloaded RailSurf3D-APK-Build-Kit.zip!';
+      }
+    } catch (err) {
+      el.exportStatus.textContent = 'Export error: ' + err.message;
+    } finally {
+      el.btnExportApk.disabled = false;
+    }
+  }
+
+  function setMenuOpen(open) {
+    menuOpen = !!open;
+    el.pauseMenu.classList.toggle('visible', menuOpen);
+  }
+
+  function updateHUD(telemetry) {
+    if (!el.telemetrySpeed) return;
+    el.telemetrySpeed.textContent = `${telemetry.kmh} KM/H`;
+    el.telemetryVehicle.textContent = telemetry.vehicleName
+      ? (telemetry.isGrabbed ? `GRABBED: ${telemetry.vehicleName}` : `SURFING: ${telemetry.vehicleName}`)
+      : 'ON FOOT';
+    el.staminaFill.style.width = `${Math.round(telemetry.gripStamina)}%`;
+    el.staminaFill.style.background = telemetry.gripStamina < 25 ? '#ef4444' : '#38bdf8';
+
+    el.btnGrab.classList.toggle('ready', !!telemetry.nearGrabLabel && !telemetry.isGrabbed);
+    el.btnGrab.classList.toggle('active', telemetry.isGrabbed);
+    el.btnGrab.querySelector('.btn-label').textContent = telemetry.isGrabbed ? 'RELEASE' : 'GRAB';
+
+    if (telemetry.isGrabbed) {
+      el.grabHint.textContent = 'LATCHED — TAP RELEASE OR JUMP TO DETACH';
+      el.grabHint.classList.add('visible');
+    } else if (telemetry.nearGrabLabel) {
+      el.grabHint.textContent = `TAP GRAB: ${telemetry.nearGrabLabel.toUpperCase()}`;
+      el.grabHint.classList.add('visible');
+    } else {
+      el.grabHint.classList.remove('visible');
+    }
+  }
+
+  function init() {
+    bindElements();
+    setupTouchControls();
+    setupSandboxMenu();
+
+    el.btnEnterSandbox.addEventListener('click', () => {
+      SoundEngine.init();
+      started = true;
+      el.startOverlay.classList.add('hidden');
+      el.hud.classList.add('visible');
+    });
+
+    window.gameHandleBack = () => {
+      if (!started) return;
+      setMenuOpen(!menuOpen);
+    };
+
+    window.setSafeInsets = (top, right, bottom, left) => {
+      const root = document.documentElement.style;
+      root.setProperty('--safe-top', `${top}px`);
+      root.setProperty('--safe-right', `${right}px`);
+      root.setProperty('--safe-bottom', `${bottom}px`);
+      root.setProperty('--safe-left', `${left}px`);
+    };
+  }
+
+  return {
+    init,
+    updateHUD,
+    isPaused: () => menuOpen || !started
+  };
+})();
+
+// Main Game Loop & Three.js Renderer Setup
+(function () {
+  const canvas = document.getElementById('gameCanvas');
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.12, 420);
+  scene.add(camera);
+
+  GameWorld.init(scene);
+  GameVehicles.init(scene);
+  GamePlayer.init(camera);
+  GameUI.init();
+
+  function onResize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  }
+  window.addEventListener('resize', onResize);
+
+  let lastTime = performance.now();
+  let elapsed = 0;
+
+  function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (!GameUI.isPaused()) {
+      elapsed += dt;
+      GameVehicles.update(dt);
+
+      // Compute nearest commuter train distance to level crossing (Z = +92)
+      let nearestCrossDist = 999;
+      for (let i = 0; i < GameVehicles.vehicles.length; i++) {
+        const v = GameVehicles.vehicles[i];
+        if (v.x > 0 && v.x < 30) {
+          const d = Math.abs(v.z - 92);
+          if (d < nearestCrossDist) nearestCrossDist = d;
+        }
+      }
+
+      GameWorld.update(dt, elapsed, GamePlayer.pos, nearestCrossDist);
+      const telemetry = GamePlayer.update(dt, camera);
+      GameUI.updateHUD(telemetry);
+    }
+
+    renderer.render(scene, camera);
+  }
+
+  requestAnimationFrame(animate);
+})();
+
+</script>
+</body>
+</html>
